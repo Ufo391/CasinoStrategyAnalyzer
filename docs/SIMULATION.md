@@ -1,41 +1,54 @@
 # Simulation
 
 ## Ablauf
-1. Konfiguration wählen: Spiel, Variante, Strategie, Startkapital, Einsatzregeln, Ende-Bedingung, Anzahl Läufe, Seed.
+1. Konfiguration wählen: Spiel, Variante, Sonderregel, Strategie und ihre Parameter, Startkapital, Basiseinsatz, Tischlimit, Ende-Bedingung, Anzahl Läufe, Seed.
 2. Worker startet. Pro Lauf werden Spins ausgeführt, bis die Ende-Bedingung greift.
-3. Fortschritt wird angezeigt.
-4. Ergebnis wird ausgewertet und kann exportiert werden.
+3. Fortschritt wird angezeigt (Lauf, Spins, Dauer, geschätzte Restzeit). Abbrechen ist jederzeit möglich.
+4. Ergebnis wird ausgewertet und kann exportiert werden. Jede fertige Simulation landet in der Vergleichsliste.
 
 ## Ende-Bedingungen (variabel)
-Ein Lauf endet nach der ersten erfüllten Bedingung. Jede Bedingung lässt sich einzeln ein- oder ausschalten.
+Ein Lauf endet nach der ersten erfüllten Bedingung. Jede Bedingung lässt sich einzeln ein- oder ausschalten. Geprüft wird vor jedem Spin, also auch vor dem ersten.
 
-| Bedingung | Beschreibung |
-|---|---|
-| **Pleite** | Kontostand kleiner als der Mindesteinsatz. Der Lauf endet. |
-| **Zielkapital** | Kontostand erreicht einen festgelegten Wert, z. B. 2000. |
-| **Feste Spinzahl** | Genau X Spins, z. B. 10. |
-| **Stop-Loss** | Verlust erreicht einen festgelegten Betrag. |
-| **Gewinnziel** | Gewinn erreicht einen festgelegten Betrag. |
-| **Sicherheitsgrenze** | Maximale Spinzahl, z. B. 1.000.000. Verhindert endlose Läufe. |
+| Bedingung | Code | Beschreibung |
+|---|---|---|
+| **Pleite** | `bust` | Frei verfügbares Guthaben kleiner als der Mindesteinsatz und kein Einsatz mehr gefangen (En Prison). Der Lauf endet. |
+| **Zielkapital** | `target` | Kontostand erreicht einen festgelegten Wert, z. B. 2000. |
+| **Feste Spinzahl** | `spins` | Genau X Spins, z. B. 10. |
+| **Stop-Loss** | `stop_loss` | Verlust (Startkapital − Kontostand) erreicht einen festgelegten Betrag. |
+| **Gewinnziel** | `win_goal` | Gewinn (Kontostand − Startkapital) erreicht einen festgelegten Betrag. |
+| **Sicherheitsgrenze** | `safety` | Maximale Spinzahl, Standard 1.000.000. Verhindert endlose Läufe. |
 
-Die Sicherheitsgrenze ist immer aktiv. Sie wird im Ergebnis gesondert vermerkt, damit ein Abbruch nicht als normales Ende zählt.
+Die Sicherheitsgrenze ist immer aktiv (einstellbar bis 100.000.000). Sie wird im Ergebnis gesondert vermerkt, damit ein Abbruch nicht als normales Ende zählt.
+
+Sind mehrere Bedingungen gleichzeitig erfüllt, gilt diese Reihenfolge: Pleite, Stop-Loss, Zielkapital, Gewinnziel, feste Spinzahl, Sicherheitsgrenze.
 
 ## Lauf-Anzahl
-- Anzahl Läufe frei wählbar, z. B. 10.000.
-- Jeder Lauf erhält einen eigenen Seed, abgeleitet vom Session-Seed. So bleibt die Session als Ganzes reproduzierbar.
+- Anzahl Läufe frei wählbar, 1 bis 1.000.000, z. B. 10.000.
+- Jeder Lauf erhält einen eigenen Seed, abgeleitet vom Session-Seed. So bleibt die Session als Ganzes reproduzierbar, und jeder Lauf lässt sich mit seinem Seed einzeln nachspielen.
 
 ## Seed
-- Session-Seed wird vorgegeben oder zufällig erzeugt und angezeigt.
+- Session-Seed wird vorgegeben oder zufällig erzeugt und angezeigt. Er ist eine ganze Zahl von 0 bis 4.294.967.295. Text wird in eine Zahl umgerechnet (Hash).
 - Gleicher Seed, gleiche Konfiguration und gleiche Strategie ergeben exakt dasselbe Ergebnis.
-- Der Zufallsgenerator ist deterministisch (siehe `engine/rng.js`). Die Implementierung wird in `ENTWICKLUNG.md` dokumentiert.
+- Der Zufallsgenerator ist deterministisch (siehe `engine/rng.js`). Die Implementierung ist in [ENTWICKLUNG.md](ENTWICKLUNG.md) dokumentiert.
 
 ## Auswertung
-- Endkontostand: Durchschnitt, Median, bester und schlechtester Lauf
+- Endkontostand: Durchschnitt, Median, Standardabweichung, bester und schlechtester Lauf
+- Ø Gewinn bzw. Verlust je Lauf und Anteil der Läufe im Plus
 - Pleite-Quote: Anteil der Läufe, die mit Pleite enden
-- Maximaler Drawdown: größter Rückgang vom zwischenzeitlichen Höchststand
+- Maximaler Drawdown: größter Rückgang vom zwischenzeitlichen Höchststand, als Durchschnitt und größter Wert
+- Ø und maximale Spins je Lauf
 - Ende-Gründe: Anteil je Bedingung
-- Histogramm der Endkontostände
+- Histogramm der Endkontostände mit Markierung des Startkapitals (auch als Tabelle)
+- Lauf-Protokoll: Spins der aufgezeichneten Läufe mit Wetten, Gewinn und Kontostand (Vorschau der ersten 300 Spins)
+
+## Vergleich
+Jede fertige Simulation wird mit Strategie, Parametern, Einstellungen und Kennzahlen in einer Liste gespeichert (die letzten 30, im Browser). „Übernehmen“ lädt die Einstellungen eines Eintrags zurück in das Formular, z. B. um eine Strategie mit demselben Seed gegen eine andere laufen zu lassen.
+
+## Verlauf aufzeichnen
+Der Verlauf je Spin wird nur für die ersten Läufe gespeichert (Standard: 5 Läufe, höchstens 100.000 Spins). Die Zusammenfassung enthält immer alle Läufe. Details in [EXPORT.md](EXPORT.md).
 
 ## Debug-Modus
-- Ein festgelegtes Ergebnis kann für den nächsten Spin vorgegeben werden (siehe [MANUELLES_SPIELEN.md](MANUELLES_SPIELEN.md)).
-- Läufe mit vorgegebenen Ergebnissen sind im Export markiert und fließen nicht in die Auswertung ein.
+- Ergebnisse lassen sich als Folge vorgeben, z. B. `31, 0, 00` (siehe [MANUELLES_SPIELEN.md](MANUELLES_SPIELEN.md)). Sie ersetzen die ersten Spins eines Laufs.
+- Geltung wählbar: nur Lauf 1 (Standard) oder jeder Lauf.
+- Läufe mit vorgegebenen Ergebnissen sind im Export markiert (`mode = debug`, `forced = true`) und fließen nicht in die Auswertung ein, es sei denn, „Debug-Läufe in die Statistik aufnehmen“ ist aktiviert.
+- Ist der Debug-Modus aktiv, ist der Start-Knopf rot beschriftet und das Ergebnis trägt einen Hinweis.

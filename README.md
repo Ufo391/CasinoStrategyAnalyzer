@@ -1,0 +1,25 @@
+# Casino-Simulator
+
+Casinospiele im Schnelldurchlauf simulieren und Einsatzstrategien anhand ihres Endergebnisses vergleichen. Läuft komplett im Browser, auch auf dem Handy.
+
+**Anwendung:** https://ufo391.github.io/CasinoStrategyAnalyzer/ · **Tests im Browser:** https://ufo391.github.io/CasinoStrategyAnalyzer/tests/
+
+## Funktionen
+- **Simulation:** Strategie spielt viele Läufe im Hintergrund (Web Worker), mit Fortschritt, Auswertung, Histogramm, Vergleich und CSV-Export. Reproduzierbar über einen Seed.
+- **Manuell:** Selbst am Tisch setzen und drehen, mit allen Wettarten des echten Roulettes (europäisch 0, amerikanisch 0/00, La Partage, En Prison).
+- **Debug:** Nächste Ergebnisse vorgeben, z. B. `31, 0, 00`, um Gewinn- und Grenzfälle gezielt zu prüfen.
+- **Strategien:** Als JavaScript im Browser schreiben, prüfen, speichern, als `.js` oder `.json` herunter- und wieder hochladen. Mitgeliefert: Flat, Martingale, D'Alembert, Fibonacci und eine Vorlage.
+
+## Lokal starten
+```sh
+python3 -m http.server 8000
+# dann http://localhost:8000 öffnen
+```
+
+## Tests
+```sh
+node tests/run.mjs
+```
+
+## Dokumentation
+Übersicht in [VORHABEN.md](VORHABEN.md), Details in [docs/](docs/README.md).

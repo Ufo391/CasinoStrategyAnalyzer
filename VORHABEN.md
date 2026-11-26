@@ -6,9 +6,9 @@ Diese Datei ist die Übersicht. Details stehen in den Dokumenten unter [`docs/`]
 Casinospiele im Schnelldurchlauf simulieren, um Einsatzstrategien anhand ihres Endergebnisses zu vergleichen. Außerdem sollen sich Spiele von Hand spielen lassen, um Strategien zu entwickeln und die Spiel-Logik zu prüfen. Die Spiel-Logik ist austauschbar, damit später weitere Spiele (z. B. Blackjack) ergänzt werden können.
 
 ## Phasen
-- **Phase 1:** Roulette (europäisch und amerikanisch, 0/00 konfigurierbar), alle Wettarten des echten Roulettes, Simulation und manuelles Spielen
-- **Phase 2:** Strategien als eigenes JavaScript dynamisch testbar machen, Debug-Modus mit festgelegtem Ergebnis
-- **Phase 3:** Weitere Spiele, z. B. Blackjack
+- **Phase 1:** Roulette (europäisch und amerikanisch, 0/00 konfigurierbar), alle Wettarten des echten Roulettes, Simulation und manuelles Spielen – **umgesetzt**
+- **Phase 2:** Strategien als eigenes JavaScript dynamisch testbar machen, Debug-Modus mit festgelegtem Ergebnis – **umgesetzt**
+- **Phase 3:** Weitere Spiele, z. B. Blackjack – offen
 
 ## Betriebsmodi
 1. **Simulation:** Strategie läuft automatisch im Schnelldurchlauf, viele Läufe, Auswertung und Export.
@@ -22,22 +22,25 @@ Casinospiele im Schnelldurchlauf simulieren, um Einsatzstrategien anhand ihres E
 - Strategien werden separat definiert als JavaScript-Code im Browser eingegeben
 - Strategien können gespeichert, heruntergeladen und wieder hochgeladen werden (`.js`- oder `.json`-Datei)
 - Konfigurierbare Testparameter:
-  - Spielvariante (europäisch 0 oder amerikanisch 0/00)
+  - Spielvariante (europäisch 0 oder amerikanisch 0/00), Sonderregel (La Partage, En Prison)
   - Startkapital, Basiseinsatz, Tischlimit
   - Lauf-Ende: variabel (siehe [SIMULATION.md](docs/SIMULATION.md))
   - Anzahl Läufe, Stop-Loss, Gewinnziel
   - Zufalls-Seed (für reproduzierbare Läufe)
-  - gewählte Strategie
+  - gewählte Strategie und ihre Parameter
 - Simulation läuft in einem Web Worker, mit Fortschrittsanzeige
-- Auswertung: Endkontostand, Durchschnitt, Median, Pleite-Quote, maximaler Drawdown, Histogramm
+- Auswertung: Endkontostand, Durchschnitt, Median, Pleite-Quote, maximaler Drawdown, Histogramm, Vergleich mehrerer Simulationen
 - **CSV-Export** des Verlaufs einer Session
 
-## Vorgeschlagene Struktur
+## Struktur
 ```
 /docs/                     Dokumentation (siehe docs/README.md)
 /engine/
   games/roulette.js        Spiellogik, Wettarten, Varianten
   simulator.js             Lauf-Schleife, Ende-Bedingungen
+  session.js               Tisch-Session (Limits, Guthaben, Abrechnung)
+  stats.js                 Auswertung
+  strategy-loader.js       Laden und Prüfen von Strategie-Code
   rng.js                   Zufallsgenerator mit Seed
   forced.js                Debug: festgelegte Ergebnisse
 /strategies/
@@ -46,10 +49,15 @@ Casinospiele im Schnelldurchlauf simulieren, um Einsatzstrategien anhand ihres E
 /export/
   csv.js
 /ui/                       Oberfläche (Simulation, Manuell, Strategie-Editor)
+/tests/                    Tests für Node und Browser
 simulation.worker.js       Simulation im Hintergrund
+index.html                 Einstieg
 ```
 
 ## Entschieden
 - **Sprache:** deutsche Oberfläche, englischer Code
 - **Tests:** eigene Tests ohne externe Abhängigkeiten, kein Build-Schritt, siehe [ENTWICKLUNG.md](docs/ENTWICKLUNG.md)
-- **CSV:** Standardformat (Komma, Punkt als Dezimaltrennzeichen, UTF-8), da die Auswertung über einen KI-Skill erfolgt. Siehe [EXPORT.md](docs/EXPORT.md)
+- **CSV:** Standardformat (Komma, Punkt als Dezimaltrennzeichen, UTF-8), da die Auswertung über einen KI-Skill erfolgt. Verlauf mit einer Zeile pro Wette. Siehe [EXPORT.md](docs/EXPORT.md)
+- **Null-Wetten** wie am echten Tisch (First Four europäisch 8:1, Basket amerikanisch 6:1), siehe [SPIELE.md](docs/SPIELE.md)
+- **En Prison** klassisch: Einsatz zurück ohne Gewinn
+- **Strategie-Ausführung** über `new Function` im Worker, siehe [ARCHITEKTUR.md](docs/ARCHITEKTUR.md)

@@ -1,7 +1,7 @@
 # Architektur
 
 ## Überblick
-Die Anwendung ist eine statische Seite (HTML, CSS, JavaScript, kein Build-Schritt). Sie wird über GitHub Pages ausgeliefert. Die Berechnung läuft vollständig im Browser.
+Die Anwendung ist eine statische Seite (HTML, CSS, JavaScript als ES-Module, kein Build-Schritt). Sie wird über GitHub Pages ausgeliefert. Die Berechnung läuft vollständig im Browser.
 
 ```
 UI (ui/) ──► Steuerung ──► Simulation (Web Worker) ──► Engine (Spiel + RNG + Strategie)
@@ -11,32 +11,63 @@ UI (ui/) ──► Steuerung ──► Simulation (Web Worker) ──► Engine 
                  └──► Export (CSV)
 ```
 
+Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Code). Strategie-Code läuft nur im Worker.
+
 ## Module
 | Pfad | Verantwortung |
 |---|---|
-| `engine/games/roulette.js` | Felder, Wettarten, Auszahlungen, Varianten (0 oder 0/00) |
-| `engine/rng.js` | Zufallsgenerator mit Seed, deterministisch |
-| `engine/forced.js` | Debug: Warteschlange festgelegter Ergebnisse |
-| `engine/simulator.js` | Lauf-Schleife, Ende-Bedingungen, Kontoführung |
-| `strategies/` | Mitgelieferte Strategien, Vorlage für eigene |
-| `simulation.worker.js` | Führt Simulationen im Hintergrund aus |
+| `engine/games/roulette.js` | Felder, Wettarten, Auszahlungen, Varianten (0 oder 0/00), La Partage, En Prison |
+| `engine/games/index.js` | Verzeichnis der Spiele (`createGame(name, options)`) |
+| `engine/rng.js` | Zufallsgenerator mit Seed, deterministisch, Seed-Ableitung je Lauf |
+| `engine/forced.js` | Debug: Warteschlange festgelegter Ergebnisse, Eingabe-Parser |
+| `engine/session.js` | Tisch-Session: Kontostand, Tischlimit, Prüfung der Wetten, Abrechnung eines Spins, Drawdown |
+| `engine/simulator.js` | Lauf-Schleife, Ende-Bedingungen, Kontext `ctx` für Strategien, Aufzeichnung |
+| `engine/stats.js` | Auswertung: Mittelwert, Median, Pleite-Quote, Drawdown, Ende-Gründe, Histogramm |
+| `engine/strategy-loader.js` | Lädt Strategie-Code, prüft Pflichtfelder, Zeilennummern bei Fehlern, Datei-Upload/-Download |
+| `strategies/` | Mitgelieferte Strategien, Vorlage für eigene (`index.js` listet sie) |
+| `simulation.worker.js` | Führt Prüfungen und Simulationen im Hintergrund aus |
 | `export/csv.js` | Erzeugt CSV aus Verlauf und Zusammenfassung |
-| `ui/` | Modi (Simulation, Manuell), Strategie-Editor, Ergebnisse |
+| `ui/app.js` | Einstieg, Tab-Navigation |
+| `ui/simulation.js` | Formular, Worker-Steuerung, Ergebnis, Histogramm (`ui/histogram.js`), Vergleich |
+| `ui/manual.js` | Manueller Modus und Debug-Warteschlange, Tisch in `ui/table.js` |
+| `ui/editor.js` | Strategie-Editor; Ablage der Strategien in `ui/strategies.js` |
+| `ui/dom.js`, `ui/storage.js` | Hilfsfunktionen für DOM, Formatierung und localStorage |
+| `tests/` | Eigener Test-Runner und Tests, siehe [ENTWICKLUNG.md](ENTWICKLUNG.md) |
 
 ## Grundregeln
-- **Engine ist rein.** Kein DOM-Zugriff, keine Globals. Dadurch läuft sie im Worker und in Tests gleich.
-- **Spiele sind austauschbar.** Jedes Spiel implementiert dasselbe Interface (siehe [SPIELE.md](SPIELE.md)).
+- **Engine ist rein.** Kein DOM-Zugriff, keine Globals. Dadurch läuft sie im Worker, in der Oberfläche und in Tests gleich.
+- **Spiele sind austauschbar.** Jedes Spiel implementiert dasselbe Interface (siehe [SPIELE.md](SPIELE.md)). Simulator und Session sprechen das Spiel nur über dieses Interface an.
 - **Strategien sind Daten plus Funktionen.** Sie erhalten einen Kontext `ctx` und geben Wetten zurück (siehe [STRATEGIEN.md](STRATEGIEN.md)).
-- **Determinismus.** Gleicher Seed und gleiche Konfiguration ergeben identische Läufe.
+- **Determinismus.** Gleicher Seed und gleiche Konfiguration ergeben identische Läufe. Die Engine verwendet nie `Math.random`.
+
+## Datenfluss eines Spins
+1. Die Strategie (oder im manuellen Modus der Nutzer) liefert Wetten.
+2. `session.checkBets` prüft jede Wette: Wettart und Felder (Spiel), Tischlimit, verfügbares Guthaben. Abgelehnte Wetten werden mit Grund gemeldet.
+3. Der Zufallsgenerator zieht ein Ergebnis. Liegt ein vorgegebenes Ergebnis in der Warteschlange, ersetzt es das gezogene. Der Generator wird trotzdem weitergeschaltet, damit die späteren Spins nicht davon abhängen.
+4. `game.settle` rechnet alle Wetten ab, inklusive Sonderregeln.
+5. Kontostand, Höchststand und Drawdown werden fortgeschrieben.
 
 ## Web Worker
-- Die Simulation läuft im Worker, damit die Oberfläche nicht einfriert.
-- Der Worker meldet Fortschritt in festen Intervallen und die Ergebnisse am Ende.
-- Die Oberfläche sendet Start, Abbruch und Konfiguration.
+- Die Simulation läuft im Worker (`simulation.worker.js`, Modul-Worker), damit die Oberfläche nicht einfriert.
+- Nachrichten der Oberfläche: `{ type: 'start', code, config }` und `{ type: 'check', id, code }`.
+- Antworten: `started`, `progress` (höchstens alle 100 ms), `done` mit dem Ergebnis (Kennzahlen je Lauf als typisierte Arrays, übertragen ohne Kopie) oder `error` mit Meldung, Zeile, Lauf und Spin.
+- **Abbruch:** Die Oberfläche beendet den Worker (`terminate`). Eine laufende Schleife verarbeitet keine Nachrichten, deshalb gibt es keine Abbruch-Nachricht.
+- Für die Prüfung von Strategien im Editor gibt es einen zweiten, dauerhaften Worker. Antwortet er nicht innerhalb von 4 Sekunden (z. B. Endlosschleife beim Laden), wird er beendet und neu gestartet.
 
 ## Strategie-Ausführung
-- Eingegebener Code wird im Worker ausgeführt, nicht in der Oberfläche.
-- Der Code läuft ohne Zugriff auf DOM und Netzwerk. Dafür gibt es keinen harten Schutz im Browser. Die Oberfläche warnt deshalb vor dem Ausführen fremden Codes.
+- Eingegebener Code wird im Worker geladen und ausgeführt, nicht in der Oberfläche.
+- **Entschieden:** Ausführung über `new Function` im Worker. Der Code erhält verdeckte Namen für Browser-Objekte (`fetch`, `self`, `globalThis`, `localStorage`, `XMLHttpRequest`, `importScripts` und weitere sind `undefined`). `Math.random` wirft einen Fehler, weil Strategien keinen Zufall verwenden dürfen.
+- Das ist ein Schutz gegen Versehen, keine Sicherheitsgrenze: Wer will, kommt an die echten Objekte heran. Die Oberfläche warnt deshalb dauerhaft im Editor und vor jedem Hochladen.
+- Jeder Lauf erhält ein frisches Strategie-Objekt (der Code wird pro Lauf neu ausgewertet). Zustand aus einem Lauf kann so nicht in den nächsten gelangen.
 
-## Offene Entscheidungen
-- Ob die Strategie-Ausführung über `new Function` oder über einen sichereren Weg erfolgt.
+## Speicherung im Browser
+| Schlüssel (`casino-sim:` + …) | Inhalt |
+|---|---|
+| `strategies` | eigene Strategien (Code, Parameter) |
+| `builtinParams` | geänderte Parameter der mitgelieferten Strategien |
+| `simSettings` | zuletzt verwendete Simulations-Einstellungen |
+| `comparisons` | Vergleichsliste der letzten 30 Simulationen |
+| `manualSession` | laufende manuelle Session (Eingaben je Spin) |
+| `manualChip` | gewählter Jetonwert |
+
+Die manuelle Session wird als Liste der Eingaben gespeichert (Wetten und ggf. vorgegebenes Ergebnis je Spin). Beim Laden wird sie mit demselben Seed nachgespielt und ist dadurch exakt wiederhergestellt.
