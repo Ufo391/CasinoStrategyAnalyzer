@@ -1,0 +1,17 @@
+# Dokumentation – Casino-Simulator
+
+Jedes Thema hat eine eigene Datei. Alles, was zur Weiterentwicklung nötig ist, steht hier.
+
+| Datei | Inhalt |
+|---|---|
+| [ARCHITEKTUR.md](ARCHITEKTUR.md) | Aufbau, Module, Datenfluss, Web Worker |
+| [SPIELE.md](SPIELE.md) | Spielregeln, Wettarten, Auszahlungen (Roulette) |
+| [STRATEGIEN.md](STRATEGIEN.md) | Strategie-Schnittstelle, Beispiele, Upload und Download |
+| [SIMULATION.md](SIMULATION.md) | Lauf-Modus, Ende-Bedingungen, Seed, Auswertung |
+| [MANUELLES_SPIELEN.md](MANUELLES_SPIELEN.md) | Manueller Modus und Debug-Modus mit festgelegtem Ergebnis |
+| [EXPORT.md](EXPORT.md) | CSV-Format für Verlauf und Lauf-Zusammenfassung |
+| [ENTWICKLUNG.md](ENTWICKLUNG.md) | Setup, Tests, Deployment, Konventionen, Roadmap |
+
+## Pflege
+- Jede Änderung an Spiellogik, Schnittstelle oder Export wird im passenden Dokument nachgezogen.
+- Die Übersicht in [`VORHABEN.md`](../VORHABEN.md) bleibt kurz und verweist hierher.
