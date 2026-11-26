@@ -76,7 +76,16 @@ export function createTable(game, { onBet, onHover = () => {}, chipStyle = defau
     const covered = checked.def.covered;
     el.addEventListener('pointerenter', () => highlight(covered, text));
     el.addEventListener('pointerleave', () => highlight([], ''));
-    el.addEventListener('click', () => onBet({ type: checked.bet.type, fields: checked.bet.fields }));
+    el.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType; });
+    el.addEventListener('click', () => {
+      onBet({ type: checked.bet.type, fields: checked.bet.fields });
+      // Touch has no "pointer leaves": show the covered numbers briefly, then clear them.
+      if (lastPointer === 'touch' || lastPointer === 'pen') {
+        highlight(covered, text);
+        clearTimeout(clearTimer);
+        clearTimer = setTimeout(() => highlight([], ''), 700);
+      }
+    });
     el.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -88,6 +97,8 @@ export function createTable(game, { onBet, onHover = () => {}, chipStyle = defau
   }
 
   let highlighted = [];
+  let lastPointer = 'mouse';
+  let clearTimer = null;
   function highlight(numbers, text) {
     for (const rect of highlighted) rect.classList.remove('hl');
     highlighted = numbers.map((n) => cells.get(`n:${n}`)).filter(Boolean);

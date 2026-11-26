@@ -1,8 +1,10 @@
 // Settings tab: background music (YouTube), sound effects, info about stored data.
-import { $, $$, toast } from './dom.js';
+import { $, $$, h, toast } from './dom.js';
 import * as settings from './settings-store.js';
 import * as music from './music.js';
 import * as sound from './sound.js';
+import * as chipStore from './chip-store.js';
+import { chipDot } from './chip-picker.js';
 
 const STATE_TEXT = {
   idle: 'Bereit',
@@ -78,6 +80,75 @@ function bindAudioControls() {
   syncAudioControls(settings.get());
 }
 
+const TRASH_ICON = 'M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6';
+
+function svgIcon(path) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const el = document.createElementNS(ns, 'svg');
+  el.setAttribute('viewBox', '0 0 24 24');
+  el.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS(ns, 'path');
+  p.setAttribute('d', path);
+  p.setAttribute('fill', 'none');
+  p.setAttribute('stroke', 'currentColor');
+  p.setAttribute('stroke-width', '2');
+  p.setAttribute('stroke-linecap', 'round');
+  p.setAttribute('stroke-linejoin', 'round');
+  el.append(p);
+  return el;
+}
+
+/** Chip list on the settings page: switch on/off, delete own chips. */
+function renderChipEditor() {
+  const list = $('#set-chips');
+  const chips = chipStore.all();
+  const activeCount = chips.filter((c) => c.active !== false).length;
+  list.replaceChildren(...chips.map((chip) => {
+    const label = chipStore.chipLabel(chip.value);
+    const on = chip.active !== false;
+    const toggle = h('input', {
+      type: 'checkbox', role: 'switch', class: 'switch', 'aria-label': `Jeton ${label} aktiv`,
+      title: on && activeCount === 1 ? 'Mindestens ein Jeton muss aktiv bleiben' : (on ? 'Aktiv – erscheint im manuellen Modus' : 'Inaktiv – erscheint nicht im manuellen Modus'),
+    });
+    toggle.checked = on;
+    toggle.addEventListener('change', () => {
+      const error = chipStore.setActive(chip.value, toggle.checked);
+      $('#set-chip-error').textContent = error ?? '';
+      if (error) toggle.checked = !toggle.checked;
+    });
+    return h('li', { class: on ? '' : 'inactive' },
+      chipDot(chip),
+      h('span', { class: 'chip-editor-value' }, label),
+      h('small', { class: 'chip-editor-kind' }, chip.builtin ? 'Standard' : 'eigener'),
+      h('label', { class: 'switch-label' }, toggle, h('span', {}, on ? 'aktiv' : 'inaktiv')),
+      chip.builtin
+        ? h('span', { class: 'chip-editor-spacer', 'aria-hidden': 'true' })
+        : h('button', {
+          type: 'button', class: 'icon-btn small danger', 'aria-label': `Jeton ${label} löschen`, title: `Jeton ${label} löschen`,
+          onclick: () => {
+            chipStore.remove(chip.value);
+            $('#set-chip-error').textContent = '';
+            toast(`Jeton ${label} gelöscht`);
+          },
+        }, svgIcon(TRASH_ICON)));
+  }));
+}
+
+function bindChipEditor() {
+  renderChipEditor();
+  chipStore.subscribe(renderChipEditor);
+  $('#set-chip-add').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = $('#set-chip-value');
+    const value = Number(String(input.value).replace(',', '.'));
+    const error = chipStore.add(value);
+    $('#set-chip-error').textContent = error ?? '';
+    if (error) return;
+    input.value = '';
+    toast(`Jeton ${chipStore.chipLabel(value)} hinzugefügt`);
+  });
+}
+
 export function initSettings() {
   const s = settings.get();
   $('#set-music-url').value = s.musicUrl;
@@ -129,5 +200,14 @@ export function initSettings() {
     sound.unlock();
     sound.playLoss();
   });
+  $('#set-sound-place').addEventListener('click', () => {
+    sound.unlock();
+    sound.playPlace();
+  });
+  $('#set-sound-remove').addEventListener('click', () => {
+    sound.unlock();
+    sound.playRemove();
+  });
+  bindChipEditor();
   updateDock();
 }

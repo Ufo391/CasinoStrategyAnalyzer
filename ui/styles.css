@@ -301,8 +301,13 @@ details.card.debug-box { padding-left: 14px; }
   position: absolute; pointer-events: none; background: var(--text); color: var(--surface); padding: 4px 8px; border-radius: 6px;
   font-size: 0.8rem; white-space: nowrap; transform: translate(-50%, -120%); z-index: 2;
 }
-.run-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 8px; }
-.run-controls label { width: 110px; }
+.run-pager { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
+.pager-btn { min-width: 40px; min-height: 40px; font-size: 1.1rem; padding: 0 10px; }
+.pager-input { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; margin: 0 4px; font-weight: 600; white-space: nowrap; }
+.pager-input input { width: 92px; text-align: center; }
+.pager-input span { color: var(--muted); font-weight: 500; }
+.pager-input .pager-label { color: var(--text); font-weight: 600; }
+.run-quick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
 .table-scroll { overflow-x: auto; max-height: 420px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-top: 8px; }
 table.data { border-collapse: collapse; width: 100%; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 table.data th, table.data td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
@@ -361,9 +366,32 @@ table.data tbody tr:hover td { background: var(--surface-2); }
 .chip-option-label { flex: 1; }
 .chip-del { border: 0; background: none; color: var(--muted); font-size: 1.1rem; cursor: pointer; padding: 2px 8px; border-radius: 6px; }
 .chip-del:hover { background: var(--danger-soft); color: var(--danger); }
-.chip-add { display: flex; gap: 6px; padding: 8px 2px 2px; margin-top: 6px; border-top: 1px solid var(--border); }
-.chip-add input { flex: 1; min-width: 0; padding: 6px 8px; }
-.chip-menu .hint { margin: 6px 2px 2px; font-size: 0.78rem; }
+.chip-edit-link { display: block; padding: 8px 8px 4px; margin-top: 4px; border-top: 1px solid var(--border); font-size: 0.85rem; font-weight: 600; }
+
+/* Chip editor on the settings page */
+.chip-editor { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.chip-editor li {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto 30px; align-items: center; gap: 10px;
+  padding: 6px 8px; border-radius: 10px; background: var(--surface-2);
+}
+.chip-editor li.inactive .chip-dot, .chip-editor li.inactive .chip-editor-value { opacity: 0.4; }
+.chip-editor-value { font-weight: 700; font-variant-numeric: tabular-nums; }
+.chip-editor-kind { color: var(--muted); font-size: 0.78rem; }
+.chip-editor-spacer { width: 30px; }
+.switch-label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 0 !important; font-size: 0.82rem; min-width: 84px; }
+input.switch {
+  appearance: none; -webkit-appearance: none; width: 38px; height: 22px; border-radius: 999px; background: var(--border);
+  position: relative; cursor: pointer; transition: background 0.15s; flex: none; margin: 0;
+}
+input.switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); transition: transform 0.15s;
+}
+input.switch:checked { background: var(--accent); }
+input.switch:checked::after { transform: translateX(16px); }
+.icon-btn.danger:hover { color: var(--danger); background: var(--danger-soft); }
+.chip-add { display: flex; gap: 8px; margin-top: 12px; }
+.chip-add input { flex: 1; min-width: 0; }
 .volume-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 16px; margin-bottom: 8px; }
 .volume { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600; min-width: 0; }
 .volume label { flex-direction: row; font-weight: 600; margin: 0; min-width: 52px; }
@@ -414,6 +442,10 @@ table.data tbody tr:hover td { background: var(--surface-2); }
 .icon-toggle svg { width: 24px; height: 24px; }
 .icon-toggle:hover { opacity: 0.85; }
 .icon-toggle[aria-pressed="true"] { opacity: 1; color: var(--danger); background: var(--danger-soft); border-color: var(--danger); }
+.bar-btn { width: 44px; height: 44px; flex: none; border: 1px solid var(--border); border-radius: 12px; }
+.bar-btn svg { width: 22px; height: 22px; }
+.bar-btn:hover:not(:disabled) { color: var(--danger); background: var(--danger-soft); }
+.bar-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .spin-icon {
   width: 52px; height: 52px; flex: none; margin-left: auto; border-radius: 50%; border: 0; cursor: pointer; padding: 0;
   background: var(--accent); color: var(--on-accent); align-items: center; justify-content: center;
@@ -432,9 +464,23 @@ table.data tbody tr:hover td { background: var(--surface-2); }
   .num-chip.mobile-only { display: inline-flex !important; }
   .spin-icon.mobile-only { display: inline-flex !important; }
   .desktop-only { display: none !important; }
-  .table-bar { gap: 8px; }
+  .table-bar { gap: 6px; padding-left: 12px; padding-right: 12px; margin-left: -16px; margin-right: -16px; }
   .table-bar .num-chip { width: 34px; height: 34px; font-size: 0.9rem; flex: none; }
+  .table-bar .bar-info { flex: 1 1 auto; overflow: hidden; }
+  .table-bar .bar-info small, .table-bar .bar-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .table-bar .icon-toggle, .table-bar .bar-btn { width: 40px; height: 40px; }
+  .table-bar .spin-icon { width: 48px; height: 48px; margin-left: 0; }
+  .chip-current { gap: 2px; padding: 2px 4px 2px 2px; min-height: 42px; }
+  .chip-current .caret { width: 14px; height: 14px; }
   .chip-current-label { display: none; }
+  .pager-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .pager-btn { min-width: 36px; min-height: 38px; padding: 0 8px; }
+  .pager-input { margin: 0 2px; gap: 6px; }
+  .pager-input input { width: 70px; }
+  .run-pager { gap: 5px; flex-wrap: nowrap; }
+}
+@media (max-width: 359px) {
+  #m-bar-result { display: none !important; }
 }
 .result-box { display: flex; gap: 14px; align-items: flex-start; }
 .result-number {

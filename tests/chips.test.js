@@ -1,7 +1,7 @@
 import { test, assert } from './harness.js';
 import {
   CASINO_COLORS, DEFAULT_CHIPS, MAX_CHIPS, pickChipColor, isLightColor, chipForAmount, chipLabel,
-  validateChipValue, addChip, removeChip, normalizeChips,
+  validateChipValue, addChip, removeChip, normalizeChips, activeChips, setChipActive,
 } from '../ui/chips.js';
 
 const sequence = (...values) => {
@@ -73,4 +73,44 @@ test('jetons: Farbe auf dem Tisch je Einsatz', () => {
   assert.equal(isLightColor('#e2b007'), true);
   assert.equal(isLightColor('#222222'), false);
   assert.equal(isLightColor('#1f5fbf'), false);
+});
+
+test('jetons: aktiv und inaktiv', () => {
+  let chips = addChip(normalizeChips(null), 50, sequence(0));
+  assert.equal(activeChips(chips).length, 7);
+  let r = setChipActive(chips, 1, false);
+  assert.equal(r.error, null);
+  chips = r.chips;
+  assert.deepEqual(activeChips(chips).map((c) => c.value), [5, 10, 25, 50, 100, 500]);
+  assert.equal(chips.length, 7, 'inaktive Jetons bleiben in der Liste');
+  for (const v of [5, 10, 25, 50, 100]) chips = setChipActive(chips, v, false).chips;
+  assert.deepEqual(activeChips(chips).map((c) => c.value), [500]);
+  r = setChipActive(chips, 500, false);
+  assert.ok(/Mindestens ein Jeton/.test(r.error), 'letzter aktiver Jeton bleibt');
+  assert.equal(activeChips(r.chips).length, 1);
+  chips = setChipActive(chips, 25, true).chips;
+  assert.deepEqual(activeChips(chips).map((c) => c.value), [25, 500]);
+  assert.ok(setChipActive(chips, 7, true).error);
+});
+
+test('jetons: Aktiv-Zustand wird gespeichert und wiederhergestellt', () => {
+  let chips = addChip(normalizeChips(null), 50, sequence(0));
+  chips = setChipActive(chips, 1, false).chips;
+  chips = setChipActive(chips, 50, false).chips;
+  const restored = normalizeChips(JSON.parse(JSON.stringify(chips)));
+  assert.equal(restored.find((c) => c.value === 1).active, false);
+  assert.equal(restored.find((c) => c.value === 50).active, false);
+  assert.equal(restored.find((c) => c.value === 10).active, true);
+  // altes Format ohne "active" und nur mit eigenen Jetons
+  const old = normalizeChips([{ value: 50, color: '#e2b007', builtin: false }]);
+  assert.equal(old.find((c) => c.value === 50).active, true);
+  assert.equal(activeChips(old).length, 7);
+  // gelöschter einziger aktiver Jeton: es bleibt einer aktiv
+  let only = addChip(normalizeChips(null), 50, sequence(0));
+  for (const c of DEFAULT_CHIPS) only = setChipActive(only, c.value, false).chips;
+  only = removeChip(only, 50);
+  assert.deepEqual(activeChips(only).map((c) => c.value), [10]);
+  // alles inaktiv gespeichert → einer wird aktiv
+  const none = normalizeChips(DEFAULT_CHIPS.map((c) => ({ ...c, active: false })));
+  assert.deepEqual(activeChips(none).map((c) => c.value), [10]);
 });

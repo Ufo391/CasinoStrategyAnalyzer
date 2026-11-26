@@ -459,6 +459,14 @@ function renderRunSection(box, result) {
   const { stats, config } = result;
   const game = createRoulette({ variant: config.variant, rule: config.rule });
   const runInput = h('input', { type: 'number', min: '1', max: String(config.runs), step: '1', value: '1', inputmode: 'numeric', 'aria-label': 'Laufnummer' });
+  let currentRun = 1;
+  const pageButton = (label, text, target) => h('button', {
+    type: 'button', class: 'btn small pager-btn', 'aria-label': label, title: label, onclick: () => show(target()),
+  }, text);
+  const firstButton = pageButton('Erster Lauf', '«', () => 1);
+  const prevButton = pageButton('Vorheriger Lauf', '‹', () => currentRun - 1);
+  const nextButton = pageButton('Nächster Lauf', '›', () => currentRun + 1);
+  const lastButton = pageButton('Letzter Lauf', '»', () => config.runs);
   const info = h('div');
   const chart = createBankrollChart({ startBankroll: config.startBankroll });
   const tableBox = h('div');
@@ -469,6 +477,11 @@ function renderRunSection(box, result) {
       return;
     }
     runInput.value = String(run);
+    currentRun = run;
+    firstButton.disabled = run === 1;
+    prevButton.disabled = run === 1;
+    nextButton.disabled = run === config.runs;
+    lastButton.disabled = run === config.runs;
     const token = ++replayToken;
     const i = run - 1;
     const meta = [
@@ -518,13 +531,16 @@ function renderRunSection(box, result) {
   const quick = stats.count > 0
     ? [['Bester', stats.best.run], ['Schlechtester', stats.worst.run], ['Größter Drawdown', stats.maxDrawdown.run]]
     : [];
+  const pager = h('nav', { class: 'run-pager', 'aria-label': 'Läufe durchblättern' },
+    firstButton, prevButton,
+    h('label', { class: 'pager-input' }, h('span', { class: 'pager-label' }, 'Lauf'), runInput, h('span', {}, `von ${int(config.runs)}`)),
+    nextButton, lastButton);
   box.append(
     h('h3', {}, 'Einzellauf'),
-    h('p', { class: 'hint' }, 'Kontostand über die Spins eines Laufs. Läufe ohne gespeicherten Verlauf werden mit ihrem Seed im Hintergrund exakt nachgespielt.'),
-    h('div', { class: 'run-controls' },
-      h('label', {}, 'Lauf', runInput),
-      h('button', { type: 'button', class: 'btn', onclick: () => show(Number(runInput.value)) }, 'Anzeigen'),
-      quick.map(([label, run]) => h('button', { type: 'button', class: 'btn small', onclick: () => show(run) }, `${label} (${int(run)})`))),
+    h('p', { class: 'hint' }, 'Kontostand über die Spins eines Laufs. Mit ‹ und › zum vorherigen oder nächsten Lauf blättern, oder eine Laufnummer eingeben. Läufe ohne gespeicherten Verlauf werden mit ihrem Seed im Hintergrund exakt nachgespielt.'),
+    pager,
+    quick.length ? h('div', { class: 'run-quick' }, h('span', { class: 'hint' }, 'Springen zu:'),
+      quick.map(([label, run]) => h('button', { type: 'button', class: 'btn small', onclick: () => show(run) }, `${label} (${int(run)})`))) : null,
     info, chart.el, tableBox,
   );
   runInput.addEventListener('keydown', (e) => {
@@ -532,6 +548,13 @@ function renderRunSection(box, result) {
       e.preventDefault();
       show(Number(runInput.value));
     }
+  });
+  runInput.addEventListener('change', () => show(Number(runInput.value)));
+  // Arrow keys page through the runs while the pager has focus (not inside the number field).
+  pager.addEventListener('keydown', (e) => {
+    if (e.target === runInput) return;
+    if (e.key === 'ArrowLeft' && currentRun > 1) show(currentRun - 1);
+    if (e.key === 'ArrowRight' && currentRun < config.runs) show(currentRun + 1);
   });
   show(1);
 }

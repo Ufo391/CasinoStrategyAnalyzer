@@ -10,7 +10,7 @@ Jedes Thema hat eine eigene Datei. Alles, was zur Weiterentwicklung nötig ist, 
 | [SIMULATION.md](SIMULATION.md) | Lauf-Modus, Ende-Bedingungen, Seed, Auswertung |
 | [MANUELLES_SPIELEN.md](MANUELLES_SPIELEN.md) | Manueller Modus und Debug-Modus mit festgelegtem Ergebnis |
 | [EXPORT.md](EXPORT.md) | CSV-Format für Verlauf und Lauf-Zusammenfassung |
-| [EINSTELLUNGEN.md](EINSTELLUNGEN.md) | Hintergrundmusik (YouTube), Soundeffekte, Daten im Browser |
+| [EINSTELLUNGEN.md](EINSTELLUNGEN.md) | Hintergrundmusik (YouTube), Soundeffekte, Jetons, Daten im Browser |
 | [ENTWICKLUNG.md](ENTWICKLUNG.md) | Setup, Tests, Deployment, Konventionen, Roadmap |
 
 ## Pflege

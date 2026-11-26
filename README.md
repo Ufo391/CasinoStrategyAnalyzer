@@ -9,7 +9,7 @@ Casinospiele im Schnelldurchlauf simulieren und Einsatzstrategien anhand ihres E
 - **Manuell:** Selbst am Tisch setzen und drehen, mit allen Wettarten des echten Roulettes (europäisch 0, amerikanisch 0/00, La Partage, En Prison).
 - **Debug:** Nächste Ergebnisse vorgeben, z. B. `31, 0, 00`, um Gewinn- und Grenzfälle gezielt zu prüfen.
 - **Einzellauf:** Kontostand eines beliebigen Laufs als Chart über die Spins.
-- **Einstellungen:** Hintergrundmusik per YouTube-Link, Gewinn- und Verlust-Sounds im manuellen Modus.
+- **Einstellungen:** Hintergrundmusik per YouTube-Link, Soundeffekte (Jeton setzen/entfernen, Gewinn, Verlust), eigene Jetons mit Aktiv-Schalter.
 - **Strategien:** Als JavaScript im Browser schreiben, prüfen, speichern, als `.js` oder `.json` herunter- und wieder hochladen. Mitgeliefert: Flat, Martingale, D'Alembert, Fibonacci und eine Vorlage.
 
 ## Lokal starten

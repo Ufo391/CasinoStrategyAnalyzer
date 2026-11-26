@@ -65,9 +65,68 @@ export function playLoss(volume = settings.get().soundVolume) {
   note(ac, filter, { freq: 311.13, start: t + 0.18, duration: 0.34, type: 'sawtooth', gain: 0.35, slideTo: 261.63 });
 }
 
+let noiseBuffer = null;
+function noise(ac) {
+  if (!noiseBuffer || noiseBuffer.sampleRate !== ac.sampleRate) {
+    noiseBuffer = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.12), ac.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    // Fixed pseudo-random pattern, the sound is the same every time.
+    let x = 12345;
+    for (let i = 0; i < data.length; i++) {
+      x = (x * 1103515245 + 12345) & 0x7fffffff;
+      data[i] = (x / 0x3fffffff) - 1;
+    }
+  }
+  return noiseBuffer;
+}
+
+function burst(ac, out, { start, duration, type, freq, q = 1, gain }) {
+  const src = ac.createBufferSource();
+  src.buffer = noise(ac);
+  const filter = ac.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.value = freq;
+  filter.Q.value = q;
+  const env = ac.createGain();
+  env.gain.setValueAtTime(gain, start);
+  env.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  src.connect(filter).connect(env).connect(out);
+  src.start(start);
+  src.stop(start + duration + 0.02);
+}
+
+/** Short "clack" of a chip landing on the felt (about 0.1 s). */
+export function playPlace(volume = settings.get().soundVolume) {
+  const ac = context();
+  if (!ac || volume <= 0) return;
+  const out = output(ac, volume);
+  const t = ac.currentTime + 0.005;
+  burst(ac, out, { start: t, duration: 0.05, type: 'bandpass', freq: 3200, q: 1.2, gain: 0.9 });
+  note(ac, out, { freq: 1700, start: t, duration: 0.06, type: 'triangle', gain: 0.18, slideTo: 1100 });
+  burst(ac, out, { start: t + 0.045, duration: 0.035, type: 'bandpass', freq: 2600, q: 1.5, gain: 0.35 }); // small bounce
+}
+
+/** Soft, rising "swoosh" when chips are taken off (about 0.15 s). */
+export function playRemove(volume = settings.get().soundVolume) {
+  const ac = context();
+  if (!ac || volume <= 0) return;
+  const out = output(ac, volume);
+  const t = ac.currentTime + 0.005;
+  burst(ac, out, { start: t, duration: 0.12, type: 'lowpass', freq: 1400, gain: 0.5 });
+  note(ac, out, { freq: 420, start: t, duration: 0.13, type: 'sine', gain: 0.22, slideTo: 760 });
+}
+
 /** Plays the sound for a spin result in manual mode, if sounds are switched on. */
 export function playForPayout(payout) {
   if (!settings.get().soundEnabled) return;
   if (payout > 0) playWin();
   else if (payout < 0) playLoss();
+}
+
+/** Sound for placing ('place') or removing ('remove') chips in manual mode, if sounds are switched on. */
+export function playChip(kind) {
+  if (!settings.get().soundEnabled) return;
+  unlock();
+  if (kind === 'place') playPlace();
+  else playRemove();
 }

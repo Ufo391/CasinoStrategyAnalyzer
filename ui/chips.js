@@ -18,14 +18,14 @@ export const CASINO_COLORS = Object.freeze([
   { name: 'Türkis', hex: '#12898c' },
 ]);
 
-/** Default set, coloured as in many casinos. Default chips cannot be deleted. */
+/** Default set, coloured as in many casinos. Default chips cannot be deleted, only switched off. */
 export const DEFAULT_CHIPS = Object.freeze([
-  { value: 1, color: '#f3f1ea', builtin: true },
-  { value: 5, color: '#c0392b', builtin: true },
-  { value: 10, color: '#1f5fbf', builtin: true },
-  { value: 25, color: '#1d7a3e', builtin: true },
-  { value: 100, color: '#222222', builtin: true },
-  { value: 500, color: '#6b3fa0', builtin: true },
+  { value: 1, color: '#f3f1ea', builtin: true, active: true },
+  { value: 5, color: '#c0392b', builtin: true, active: true },
+  { value: 10, color: '#1f5fbf', builtin: true, active: true },
+  { value: 25, color: '#1d7a3e', builtin: true, active: true },
+  { value: 100, color: '#222222', builtin: true, active: true },
+  { value: 500, color: '#6b3fa0', builtin: true, active: true },
 ].map((c) => Object.freeze(c)));
 
 export const MAX_CHIPS = 16;
@@ -75,25 +75,57 @@ export function validateChipValue(value, chips) {
   return null;
 }
 
-/** Adds a chip with a random colour; returns the new, sorted list. */
+/** Adds an active chip with a random colour; returns the new, sorted list. */
 export function addChip(chips, value, random = Math.random) {
-  const chip = { value, color: pickChipColor(chips, random), builtin: false };
+  const chip = { value, color: pickChipColor(chips, random), builtin: false, active: true };
   return [...chips, chip].sort((a, b) => a.value - b.value);
+}
+
+/** Chips offered for manual play. */
+export function activeChips(chips) {
+  return chips.filter((c) => c.active !== false);
+}
+
+/** At least one chip must stay active; switches the 10 (or the first chip) on if none is. */
+function keepOneActive(chips) {
+  if (chips.length === 0 || chips.some((c) => c.active !== false)) return chips;
+  const fallback = chips.find((c) => c.value === 10) ?? chips[0];
+  return chips.map((c) => (c === fallback ? { ...c, active: true } : c));
 }
 
 /** Removes an own chip; default chips stay. */
 export function removeChip(chips, value) {
-  return chips.filter((c) => c.builtin || c.value !== value);
+  return keepOneActive(chips.filter((c) => c.builtin || c.value !== value));
 }
 
-/** Checks stored chips and falls back to the default set. */
+/**
+ * Switches a chip on or off.
+ * @returns {{chips: Array, error: string|null}}
+ */
+export function setChipActive(chips, value, active) {
+  const target = chips.find((c) => c.value === value);
+  if (!target) return { chips, error: `Einen Jeton ${chipLabel(value)} gibt es nicht.` };
+  if (!active && activeChips(chips).length === 1 && target.active !== false) {
+    return { chips, error: 'Mindestens ein Jeton muss aktiv bleiben.' };
+  }
+  return { chips: chips.map((c) => (c.value === value ? { ...c, active } : c)), error: null };
+}
+
+/**
+ * Checks stored chips and falls back to the default set. Default chips keep their colour;
+ * only their on/off state is taken from storage. Older stores without "active" count as active.
+ */
 export function normalizeChips(stored) {
-  if (!Array.isArray(stored)) return DEFAULT_CHIPS.map((c) => ({ ...c }));
-  const own = stored.filter((c) => c && !c.builtin && typeof c.value === 'number' && c.value > 0
-    && typeof c.color === 'string' && /^#[0-9a-f]{6}$/i.test(c.color));
-  const values = new Set(DEFAULT_CHIPS.map((c) => c.value));
-  const unique = own.filter((c) => !values.has(c.value) && values.add(c.value));
-  return [...DEFAULT_CHIPS.map((c) => ({ ...c })), ...unique.map((c) => ({ value: c.value, color: c.color, builtin: false }))]
-    .sort((a, b) => a.value - b.value)
-    .slice(0, MAX_CHIPS);
+  const list = Array.isArray(stored) ? stored.filter((c) => c && typeof c === 'object') : [];
+  const defaults = DEFAULT_CHIPS.map((d) => {
+    const saved = list.find((c) => c.builtin && c.value === d.value);
+    return { ...d, active: saved ? saved.active !== false : true };
+  });
+  const values = new Set(defaults.map((c) => c.value));
+  const own = list
+    .filter((c) => !c.builtin && typeof c.value === 'number' && Number.isFinite(c.value) && c.value > 0
+      && typeof c.color === 'string' && /^#[0-9a-f]{6}$/i.test(c.color))
+    .filter((c) => !values.has(c.value) && values.add(c.value))
+    .map((c) => ({ value: c.value, color: c.color, builtin: false, active: c.active !== false }));
+  return keepOneActive([...defaults, ...own].sort((a, b) => a.value - b.value).slice(0, MAX_CHIPS));
 }

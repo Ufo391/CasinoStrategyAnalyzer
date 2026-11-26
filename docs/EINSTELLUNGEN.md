@@ -14,15 +14,25 @@ Erreichbar über das Zahnrad oben rechts (`#einstellungen`). Alle Werte werden i
 - Datenschutz: Der YouTube-Player wird erst geladen, wenn Musik abgespielt wird. Dabei gehen Daten wie die IP-Adresse an YouTube/Google.
 
 ## Soundeffekte
-- Kurze Sounds im manuellen Modus nach jedem Spin: aufsteigendes Dur-Arpeggio bei Gewinn, zwei fallende gedämpfte Töne bei Verlust, nichts bei ±0.
-- Maßgeblich ist die Summe aller Wetten des Spins (`payout`).
-- Erzeugt mit der Web Audio API, ohne Audiodateien. Probehören über „Gewinn anhören“ und „Verlust anhören“.
+- Kurze Sounds im manuellen Modus:
+  - **Jeton setzen:** kurzes Klacken wie ein Jeton auf Filz.
+  - **Jeton entfernen:** weiches, aufwärts gleitendes Wusch (Antippen im Entfernen-Modus, Mülleimer, Rückgängig, × in der Wettliste).
+  - **Gewinn:** aufsteigendes Dur-Arpeggio, wenn die Summe des Spins im Plus ist.
+  - **Verlust:** zwei fallende, gedämpfte Töne bei einem Minus. Bei ±0 bleibt es still.
+- Erzeugt mit der Web Audio API, ohne Audiodateien. Jeder Sound lässt sich über die Tasten in der Karte „Soundeffekte“ probehören.
 
 ## Lautstärke
 - Zwei getrennte Regler (0–100 %, 0 = stumm): **Soundeffekte** und **Musik**. Die Werte werden gespeichert.
-- Beide Regler stehen hier in den Einstellungen. Den Regler für die Soundeffekte gibt es zusätzlich direkt im manuellen Modus über dem Tisch; beide zeigen denselben Wert.
-- Am Tisch schaltet das Häkchen vor „Effekte“ die Soundeffekte an oder aus. Musik wird nur hier und über das Notensymbol im Kopf gesteuert.
+- Beide Regler und der Schalter „Soundeffekte im manuellen Modus“ stehen nur hier in den Einstellungen. Musik lässt sich zusätzlich über das Notensymbol im Kopf starten und anhalten.
 - Beim Loslassen des Effekt-Reglers ertönt eine kurze Hörprobe. Die Musik-Lautstärke ändert sich sofort beim Ziehen.
+
+## Jetons
+- Liste aller Jetons mit Farbe, Wert und Art (Standard oder eigener).
+- **Aktiv/inaktiv:** Nur aktive Jetons erscheinen im manuellen Modus in der Jeton-Auswahl. Mindestens ein Jeton bleibt aktiv. Wird der gerade gewählte Jeton abgeschaltet, wählt der Tisch automatisch die 10 (oder den ersten aktiven Jeton).
+- **Hinzufügen:** Wert eingeben (z. B. 2,5 oder 50). Der neue Jeton ist aktiv und bekommt zufällig eine typische Casino-Farbe, bevorzugt eine, die noch kein Jeton hat. Höchstens 16 Jetons, Werte mit höchstens zwei Nachkommastellen, jeder Wert nur einmal.
+- **Löschen:** Eigene Jetons über den Mülleimer in ihrer Zeile. Die Standard-Jetons (1, 5, 10, 25, 100, 500) lassen sich nur abschalten.
+- Auf dem Tisch hat jede Wette die Farbe des passenden Jetons (auch eines inaktiven); bei krummen Beträgen die des größten Jetons darunter.
+- Gespeichert im Browser unter `casino-sim:manualChips` (alle Jetons mit Wert, Farbe und Aktiv-Zustand).
 
 ## Daten im Browser
 Alles, was gespeichert oder hochgeladen wird, bleibt im Browser auf dem Gerät: eigene Strategien, Parameter, Einstellungen, Vergleichsliste, manuelle Session. Es wird nichts an GitHub oder einen anderen Server geschickt. GitHub Pages liefert nur die Dateien der Seite aus und kann nichts entgegennehmen. Details in [ARCHITEKTUR.md](ARCHITEKTUR.md).

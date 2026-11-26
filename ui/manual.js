@@ -12,12 +12,12 @@ import { historyCsv, summaryCsv, csvFileName } from '../export/csv.js';
 import { VARIANT_LABELS, RULE_LABELS } from './simulation.js';
 import { createBankrollChart } from './linechart.js';
 import * as sound from './sound.js';
-import { normalizeChips, addChip, removeChip, validateChipValue, chipForAmount, isLightColor, chipLabel } from './chips.js';
+import { chipForAmount, isLightColor } from './chips.js';
+import * as chipStore from './chip-store.js';
 import { createChipPicker } from './chip-picker.js';
 
 const STATE_KEY = 'manualSession';
 const CHIP_KEY = 'manualChip';
-const CHIPS_KEY = 'manualChips';
 const LOG_ROWS = 200;
 
 let state = null; // persisted inputs
@@ -27,7 +27,6 @@ let records = [];
 let table = null;
 let undoStack = [];
 let chip = 10;
-let chips = [];
 let picker = null;
 let removeMode = false;
 let chart = null;
@@ -114,17 +113,34 @@ function addBet(bet, amount) {
   const existing = next.find((b) => betKey(b) === key);
   if (existing) existing.amount = round2(existing.amount + amount);
   else next.push(checked.bet);
-  if (setPending(next)) toast(`${game.describeBet(checked.bet)}: ${money(existing ? existing.amount : amount)}`);
+  if (setPending(next)) {
+    sound.playChip('place');
+    toast(`${game.describeBet(checked.bet)}: ${money(existing ? existing.amount : amount)}`);
+  }
 }
 
 function reduceBet(bet, amount) {
   const key = betKey(bet);
+  if (!state.pending.some((b) => betKey(b) === key)) return;
   const next = [];
   for (const b of state.pending) {
     if (betKey(b) !== key) next.push({ ...b });
     else if (b.amount - amount > 0) next.push({ ...b, amount: round2(b.amount - amount) });
   }
-  setPending(next);
+  if (setPending(next)) sound.playChip('remove');
+}
+
+/** Takes all bets off the table. */
+function clearBets() {
+  if (state.ended || state.pending.length === 0) return;
+  if (setPending([])) {
+    sound.playChip('remove');
+    toast('Alle Einsätze vom Tisch genommen');
+  }
+}
+
+function removeBet(bet) {
+  if (setPending(state.pending.filter((b) => betKey(b) !== betKey(bet)))) sound.playChip('remove');
 }
 
 function tapBet(bet) {
@@ -140,7 +156,7 @@ function showHoverInfo(text) {
 
 /** Colour of a bet on the table: the matching chip, or the largest chip below the amount. */
 function chipStyle(amount) {
-  const c = chipForAmount(chips, amount);
+  const c = chipForAmount(chipStore.all(), amount);
   return { fill: c.color, text: isLightColor(c.color) ? '#1b1f1c' : '#ffffff', light: isLightColor(c.color) };
 }
 
@@ -335,7 +351,7 @@ function render() {
   for (const bet of state.pending) {
     betList.append(h('li', {}, h('span', {}, game.describeBet(bet)),
       h('span', {}, h('strong', {}, money(bet.amount)),
-        h('button', { type: 'button', class: 'remove', 'aria-label': `${game.describeBet(bet)} entfernen`, onclick: () => setPending(state.pending.filter((b) => betKey(b) !== betKey(bet))) }, '×'))));
+        h('button', { type: 'button', class: 'remove', 'aria-label': `${game.describeBet(bet)} entfernen`, onclick: () => removeBet(bet) }, '×'))));
   }
   for (const bet of imprisoned) {
     betList.append(h('li', { class: 'prison' }, h('span', {}, `${game.describeBet(bet)} – gefangen (En Prison)`), h('strong', {}, money(bet.amount))));
@@ -343,6 +359,7 @@ function render() {
   if (state.pending.length === 0 && imprisoned.length === 0) betList.append(h('li', { class: 'empty-item' }, 'Keine Wetten – Drehen heißt aussetzen.'));
   $('#m-undo').disabled = undoStack.length === 0 || state.ended;
   $('#m-clear').disabled = state.pending.length === 0 || state.ended;
+  $('#m-bar-clear').disabled = state.pending.length === 0 || state.ended;
   $('#m-repeat').disabled = state.lastBets.length === 0 || state.ended;
 
   // History strip and log
@@ -517,10 +534,6 @@ function startNew(settings, { askFirst = true, newSeed = false } = {}) {
 
 // ---------- chips ----------
 
-function saveChips() {
-  storage.save(CHIPS_KEY, chips.filter((c) => !c.builtin));
-}
-
 function setChip(value) {
   chip = value;
   storage.save(CHIP_KEY, chip);
@@ -528,31 +541,26 @@ function setChip(value) {
   if (picker) picker.render();
 }
 
+/** Keeps the selected chip valid when chips are switched off or deleted in the settings. */
+function ensureActiveChip() {
+  const active = chipStore.active();
+  if (active.some((c) => c.value === chip)) return;
+  setChip((active.find((c) => c.value === 10) ?? active[0]).value);
+}
+
 function initChips() {
-  const stored = storage.load(CHIPS_KEY, null);
-  chips = normalizeChips(Array.isArray(stored) ? stored : null);
-  const saved = Number(storage.load(CHIP_KEY, 10));
-  chip = chips.some((c) => c.value === saved) ? saved : (chips.find((c) => c.value === 10) ?? chips[0]).value;
+  chip = Number(storage.load(CHIP_KEY, 10));
   picker = createChipPicker({
     container: $('#m-chip-picker'),
-    getChips: () => chips,
+    getChips: () => chipStore.active(),
     getSelected: () => chip,
     onSelect: setChip,
-    onAdd: (value) => {
-      const error = validateChipValue(value, chips);
-      if (error) return error;
-      chips = addChip(chips, value);
-      saveChips();
-      toast(`Jeton ${chipLabel(value)} hinzugefügt`);
-      return null;
-    },
-    onRemove: (value) => {
-      chips = removeChip(chips, value);
-      saveChips();
-      if (chip === value) setChip((chips.find((c) => c.value === 10) ?? chips[0]).value);
-      render();
-      toast(`Jeton ${chipLabel(value)} gelöscht`);
-    },
+  });
+  ensureActiveChip();
+  chipStore.subscribe(() => {
+    ensureActiveChip();
+    picker.render();
+    if (table) render(); // chip colours on the table
   });
 }
 
@@ -580,10 +588,13 @@ export function initManual() {
   $('#m-remove-mode').addEventListener('click', () => setRemoveMode(!removeMode));
   $('#m-undo').addEventListener('click', () => {
     const prev = undoStack.pop();
-    if (prev) setPending(prev, { remember: false });
+    if (prev && setPending(prev, { remember: false })) sound.playChip('remove');
   });
-  $('#m-clear').addEventListener('click', () => setPending([]));
-  $('#m-repeat').addEventListener('click', () => setPending(state.lastBets.map((b) => ({ ...b, fields: [...b.fields] }))));
+  $('#m-clear').addEventListener('click', clearBets);
+  $('#m-bar-clear').addEventListener('click', clearBets);
+  $('#m-repeat').addEventListener('click', () => {
+    if (setPending(state.lastBets.map((b) => ({ ...b, fields: [...b.fields] })))) sound.playChip('place');
+  });
   $('#m-end').addEventListener('click', () => {
     state.ended = true;
     state.endReason = 'manual';
