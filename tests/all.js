@@ -1,0 +1,8 @@
+// Entry point that registers all test files. Used by tests/run.mjs and tests/index.html.
+import './rng.test.js';
+import './roulette.test.js';
+import './session.test.js';
+import './simulator.test.js';
+import './strategies.test.js';
+import './csv.test.js';
+import './docs.test.js';
