@@ -38,7 +38,9 @@ Sind mehrere Bedingungen gleichzeitig erfüllt, gilt diese Reihenfolge: Pleite, 
 - Maximaler Drawdown: größter Rückgang vom zwischenzeitlichen Höchststand, als Durchschnitt und größter Wert
 - Ø und maximale Spins je Lauf
 - Ende-Gründe: Anteil je Bedingung
-- Histogramm der Endkontostände mit Markierung des Startkapitals (auch als Tabelle)
+- Verteilung der Endkontostände: Wie viele Läufe endeten mit welchem Kontostand? Orange = unter dem Startkapital (Verlust), blau = darüber (Gewinn), dazu eine Linie beim Startkapital. Auch als Tabelle.
+  - Gibt es nur wenige verschiedene Endstände (höchstens 12), steht für jeden Wert ein eigener Balken mit Anzahl und Anteil. Beispiel: Mit „Pleite“ plus „Zielkapital 2000“ endet jeder Lauf bei 0 oder bei 2.000, also zwei Balken. Nur mit „Pleite“ endet jeder Lauf bei 0, also ein Balken.
+  - Sonst ein Histogramm mit runden Klassengrenzen (z. B. 0–100, 100–200). Ein Balken zählt die Läufe, deren Endkontostand im Bereich liegt (untere Grenze eingeschlossen).
 - Einzellauf: Kontostand über die Spins eines beliebigen Laufs als Linien-Chart, dazu die Spins mit Wetten, Gewinn und Kontostand (erste 300). Schnellwahl für besten, schlechtesten Lauf und Lauf mit dem größten Drawdown. Läufe ohne gespeicherten Verlauf werden mit ihrem Seed im Hintergrund exakt nachgespielt.
 
 ## Vergleich

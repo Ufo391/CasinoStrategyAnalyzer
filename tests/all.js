@@ -7,3 +7,4 @@ import './strategies.test.js';
 import './csv.test.js';
 import './docs.test.js';
 import './youtube.test.js';
+import './chips.test.js';

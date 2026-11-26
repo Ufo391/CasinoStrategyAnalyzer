@@ -2,7 +2,7 @@
 import { $, h, money, signedMoney, int, pct, duration, download, numberValue, sessionId, toast, colorClass } from './dom.js';
 import * as store from './strategies.js';
 import * as storage from './storage.js';
-import { renderHistogram } from './histogram.js';
+import { renderDistribution } from './histogram.js';
 import { createRoulette, numberIndex } from '../engine/games/roulette.js';
 import { createBankrollChart } from './linechart.js';
 import { parseForcedInput } from '../engine/forced.js';
@@ -422,8 +422,8 @@ function renderResult(result) {
     }
     box.append(bars);
 
-    box.append(h('h3', {}, `Endkontostände (${runsText(stats.count)})`));
-    box.append(renderHistogram(stats.histogram, { startBankroll: config.startBankroll, total: stats.count }));
+    box.append(h('h3', {}, `Verteilung der Endkontostände (${runsText(stats.count)})`));
+    box.append(renderDistribution(stats, { startBankroll: config.startBankroll, total: stats.count }));
   }
 
   box.append(h('h3', {}, 'Export'));

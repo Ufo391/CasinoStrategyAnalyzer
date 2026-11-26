@@ -12,33 +12,58 @@ export function median(sortedValues) {
   return n % 2 === 1 ? sortedValues[mid] : (sortedValues[mid - 1] + sortedValues[mid]) / 2;
 }
 
+/** Rounds a step up to 1, 2, 2.5 or 5 times a power of ten, so bin edges are round numbers. */
+export function niceStep(raw) {
+  if (!(raw > 0)) return 1;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const n = raw / pow;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * pow;
+}
+
 /**
- * Histogram with equal-width bins.
- * @returns {{bins: Array<{from: number, to: number, count: number}>, min: number, max: number}}
+ * Histogram with equal-width bins on round edges (e.g. 0–100, 100–200).
+ * Each bin includes its lower edge; the last bin also includes the maximum.
+ * @returns {{bins: Array<{from: number, to: number, count: number}>, min: number, max: number, width: number}}
  */
 export function histogram(values, { bins: requested } = {}) {
   const n = values.length;
-  if (n === 0) return { bins: [], min: null, max: null };
+  if (n === 0) return { bins: [], min: null, max: null, width: null };
   let min = Infinity;
   let max = -Infinity;
   for (const v of values) {
     if (v < min) min = v;
     if (v > max) max = v;
   }
-  if (min === max) return { bins: [{ from: min, to: max, count: n }], min, max };
-  const count = Math.max(1, Math.min(requested ?? Math.ceil(Math.sqrt(n)), 60));
-  const width = (max - min) / count;
+  if (min === max) return { bins: [{ from: min, to: max, count: n }], min, max, width: 0 };
+  const target = Math.max(1, Math.min(requested ?? Math.max(8, Math.min(40, Math.ceil(Math.sqrt(n)))), 60));
+  const width = niceStep((max - min) / target);
+  const start = Math.floor(min / width) * width;
+  const count = Math.max(1, Math.floor((max - start) / width - 1e-9) + 1);
   const bins = Array.from({ length: count }, (_, i) => ({
-    from: round2(min + i * width),
-    to: round2(i === count - 1 ? max : min + (i + 1) * width),
+    from: round2(start + i * width),
+    to: round2(start + (i + 1) * width),
     count: 0,
   }));
   for (const v of values) {
-    let index = Math.floor((v - min) / width);
+    let index = Math.floor((v - start) / width + 1e-9);
     if (index >= count) index = count - 1;
+    if (index < 0) index = 0;
     bins[index].count += 1;
   }
-  return { bins, min, max };
+  return { bins, min, max, width };
+}
+
+/**
+ * Distinct final values with their counts, if there are only a few of them
+ * (e.g. every run ends with 0 or the target). Otherwise null.
+ */
+export function outcomes(values, maxDistinct = 12) {
+  const counts = new Map();
+  for (const v of values) {
+    counts.set(v, (counts.get(v) ?? 0) + 1);
+    if (counts.size > maxDistinct) return null;
+  }
+  return [...counts].map(([value, count]) => ({ value, count })).sort((a, b) => a.value - b.value);
 }
 
 /**
@@ -63,7 +88,8 @@ export function summarize(runs, { startBankroll, includeForced = false, bins } =
       excludedRuns: total,
       includeForced,
       endReasons: Object.fromEntries(REASONS.map((r) => [r, { count: 0, share: 0 }])),
-      histogram: { bins: [], min: null, max: null },
+      histogram: { bins: [], min: null, max: null, width: null },
+      outcomes: [],
     };
   }
 
@@ -123,5 +149,6 @@ export function summarize(runs, { startBankroll, includeForced = false, bins } =
     safetyRuns: reasonCounts.safety,
     endReasons: Object.fromEntries(REASONS.map((r) => [r, { count: reasonCounts[r], share: reasonCounts[r] / count }])),
     histogram: histogram(finals, { bins }),
+    outcomes: outcomes(finals),
   };
 }

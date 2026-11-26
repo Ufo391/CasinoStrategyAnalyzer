@@ -28,9 +28,10 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 | `simulation.worker.js` | Führt Prüfungen und Simulationen im Hintergrund aus |
 | `export/csv.js` | Erzeugt CSV aus Verlauf und Zusammenfassung |
 | `ui/app.js` | Einstieg, Tab-Navigation |
-| `ui/simulation.js` | Formular, Worker-Steuerung, Ergebnis, Histogramm (`ui/histogram.js`), Einzellauf, Vergleich |
+| `ui/simulation.js` | Formular, Worker-Steuerung, Ergebnis, Verteilung der Endkontostände (`ui/histogram.js`), Einzellauf, Vergleich |
 | `ui/linechart.js` | Linien-Chart des Kontostands über die Spins (Simulation und Manuell) |
 | `ui/manual.js` | Manueller Modus und Debug-Warteschlange, Tisch in `ui/table.js`, Sounds über `ui/sound.js` |
+| `ui/chips.js`, `ui/chip-picker.js` | Jetons: Standard-Set, eigene Jetons, Farbwahl (rein, getestet) und die Auswahlliste |
 | `ui/settings.js` | Bereich Einstellungen; Werte in `ui/settings-store.js` |
 | `ui/music.js` | Hintergrundmusik über die YouTube-IFrame-API, Link-Erkennung in `ui/youtube-url.js` |
 | `ui/editor.js` | Strategie-Editor; Ablage der Strategien in `ui/strategies.js` |
@@ -78,6 +79,7 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 | `comparisons` | Vergleichsliste der letzten 30 Simulationen |
 | `manualSession` | laufende manuelle Session (Eingaben je Spin) |
 | `manualChip` | gewählter Jetonwert |
+| `manualChips` | eigene Jetons (Wert und Farbe) |
 | `settings` | Einstellungen: Sounds, YouTube-Link, Lautstärke, Video anzeigen |
 
 Hochgeladene Dateien werden im Browser gelesen (`File.text()`) und nur dort gespeichert. Die Seite hat keinen Server, an den etwas geschickt wird; GitHub Pages liefert nur die statischen Dateien aus. Alle Seiten unter `ufo391.github.io` teilen sich denselben Ursprung und damit denselben localStorage, deshalb beginnen alle Schlüssel mit `casino-sim:`.

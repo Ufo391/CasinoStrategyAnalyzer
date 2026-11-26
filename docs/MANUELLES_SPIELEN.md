@@ -9,7 +9,7 @@ Zwei Funktionen für die Entwicklung: selbst spielen, um Strategien zu erarbeite
 - Nach dem Drehen werden Auszahlungen und Kontostand angezeigt.
 - Der Verlauf wird mitgeschrieben, als Chart des Kontostands angezeigt und kann als CSV exportiert werden (siehe [EXPORT.md](EXPORT.md)).
 - Nach jedem Spin ertönt ein kurzer Sound: aufsteigend bei Gewinn (Summe des Spins im Plus), absteigend bei Verlust, still bei ±0.
-- Über dem Tisch stehen Regler für die Lautstärke der Soundeffekte (mit An/Aus) und der Hintergrundmusik (sobald ein YouTube-Link gesetzt ist, mit Abspielen/Pause). Sie sind mit den Reglern in den Einstellungen verbunden (siehe [EINSTELLUNGEN.md](EINSTELLUNGEN.md)).
+- Über dem Tisch steht ein Regler für die Lautstärke der Soundeffekte (mit An/Aus). Die Musik wird nur in den Einstellungen gesteuert (siehe [EINSTELLUNGEN.md](EINSTELLUNGEN.md)).
 - Der Nutzer kann die Session jederzeit beenden. Fällt das verfügbare Guthaben unter das Tischminimum, endet die Session automatisch (Pleite).
 - Die Session bleibt beim Neuladen der Seite erhalten.
 
@@ -27,12 +27,15 @@ Zwei Funktionen für die Entwicklung: selbst spielen, um Strategien zu erarbeite
 | Linie zwischen 0 und 00 | Split 0/00 (amerikanisch) |
 | linke Spalten, untere Reihe | einfache Chancen, Dutzende, Kolonnen |
 
-- Jetonwert wählen: 1, 5, 10, 25, 100, 500 oder ein eigener Wert.
-- „Antippen entfernt Jetons“ zieht beim Tippen den Jetonwert wieder ab.
+- **Leiste unter dem Tisch:** Jeton-Auswahl, Schalter „Entfernen“ und auf dem Handy zusätzlich letzte Zahl, Kontostand, Einsatz und die runde Taste zum Drehen (Kreispfeil). Die Leiste bleibt beim Scrollen am unteren Rand sichtbar.
+- **Jeton wählen:** Die Taste mit dem aktuellen Jeton öffnet eine Liste aller Jetons. Standard sind 1 (weiß), 5 (rot), 10 (blau), 25 (grün), 100 (schwarz) und 500 (lila).
+- **Eigene Jetons:** Unten in der Liste einen Wert eingeben (z. B. 2,5 oder 50) und „Jeton hinzufügen“. Der neue Jeton bekommt zufällig eine typische Casino-Farbe, bevorzugt eine, die noch kein Jeton hat. Eigene Jetons lassen sich mit × wieder löschen, die Standard-Jetons bleiben. Höchstens 16 Jetons, Werte mit höchstens zwei Nachkommastellen. Die Jetons werden im Browser gespeichert.
+- Auf dem Tisch hat jede Wette die Farbe des passenden Jetons; bei krummen Beträgen die des größten Jetons darunter.
+- **Entfernen:** Das Symbol mit dem Minus ist ein Umschalter. Grau = aus (Tippen setzt Jetons), farbig = an (Tippen nimmt den gewählten Jetonwert wieder weg).
 - Am Computer zeigt das Überfahren mit der Maus, welche Zahlen eine Wette abdeckt.
 - „Wette per Eingabe“ setzt eine Wette über Wettart, Felder und Einsatz, z. B. für genaue Tests.
 - „Rückgängig“, „Alle entfernen“ und „Letzte wiederholen“ helfen beim Setzen. „Wetten liegen lassen“ (Standard: an) lässt die Wetten nach dem Spin für den nächsten Spin liegen.
-- Leertaste dreht am Rad (Computer). Auf dem Handy liegt unter dem Tisch eine Leiste mit Kontostand und „Drehen“.
+- Leertaste dreht am Rad (Computer). Am Computer steht die große Taste „Drehen“ rechts neben dem Tisch, auf dem Handy die runde Taste in der Leiste. Im Debug-Modus ist sie rot.
 
 ### Zweck
 - Eigene Strategien ausprobieren, bevor sie als Code formalisiert werden.

@@ -20,8 +20,8 @@ Erreichbar über das Zahnrad oben rechts (`#einstellungen`). Alle Werte werden i
 
 ## Lautstärke
 - Zwei getrennte Regler (0–100 %, 0 = stumm): **Soundeffekte** und **Musik**. Die Werte werden gespeichert.
-- Beide Regler gibt es in den Einstellungen und direkt im manuellen Modus über dem Tisch. Alle Regler zeigen denselben Wert; eine Änderung an einer Stelle gilt überall.
-- Am Tisch schaltet das Häkchen vor „Effekte“ die Soundeffekte an oder aus. Der Musik-Regler erscheint dort, sobald ein YouTube-Link gesetzt ist, mit einer Taste für Abspielen/Pause.
+- Beide Regler stehen hier in den Einstellungen. Den Regler für die Soundeffekte gibt es zusätzlich direkt im manuellen Modus über dem Tisch; beide zeigen denselben Wert.
+- Am Tisch schaltet das Häkchen vor „Effekte“ die Soundeffekte an oder aus. Musik wird nur hier und über das Notensymbol im Kopf gesteuert.
 - Beim Loslassen des Effekt-Reglers ertönt eine kurze Hörprobe. Die Musik-Lautstärke ändert sich sofort beim Ziehen.
 
 ## Daten im Browser

@@ -2,7 +2,7 @@ import { test, assert } from './harness.js';
 import { runSimulation, runOne, replayRun, normalizeConfig, checkEnd, runSummaries, END_REASONS, HISTORY_LIMIT } from '../engine/simulator.js';
 import { deriveSeed } from '../engine/rng.js';
 import { StrategyError } from '../engine/strategy-loader.js';
-import { summarize, histogram, median } from '../engine/stats.js';
+import { summarize, histogram, median, outcomes, niceStep } from '../engine/stats.js';
 
 const flatRed = (amount = 10) => ({
   name: 'Flat Rot',
@@ -288,6 +288,33 @@ test('auswertung: Kennzahlen', () => {
   assert.deepEqual(h.bins.map((b) => b.count), [2, 2, 2, 2, 2]);
   assert.equal(h.bins.reduce((a, b) => a + b.count, 0), 10);
   assert.deepEqual(histogram([5, 5, 5]).bins, [{ from: 5, to: 5, count: 3 }]);
+  assert.deepEqual(s.outcomes, [{ value: 0, count: 1 }, { value: 50, count: 1 }, { value: 100, count: 1 }, { value: 150, count: 1 }, { value: 300, count: 1 }]);
+});
+
+test('auswertung: Histogramm mit runden Klassengrenzen', () => {
+  assert.deepEqual([niceStep(0.7), niceStep(1.8), niceStep(2.3), niceStep(4), niceStep(7), niceStep(55), niceStep(230)], [1, 2, 2.5, 5, 10, 100, 250]);
+  const values = [0, 0, 0, 12, 480, 990, 1000, 1010, 1640];
+  const h = histogram(values, { bins: 16 });
+  assert.equal(h.width, 200, 'Klassenbreite: 1640 / 16 = 102,5 → 200');
+  assert.deepEqual(h.bins.map((b) => b.from), [0, 200, 400, 600, 800, 1000, 1200, 1400, 1600]);
+  assert.equal(h.bins[h.bins.length - 1].to, 1800);
+  assert.deepEqual(h.bins.map((b) => b.count), [4, 0, 1, 0, 1, 2, 0, 0, 1]);
+  assert.equal(h.bins.reduce((a, b) => a + b.count, 0), values.length);
+  // Grenzwert gehört zur oberen Klasse, das Maximum zur letzten
+  const edge = histogram([0, 100, 200], { bins: 2 });
+  assert.deepEqual(edge.bins.map((b) => [b.from, b.to, b.count]), [[0, 100, 1], [100, 200, 2]]);
+});
+
+test('auswertung: wenige Endstände werden einzeln gezählt', () => {
+  assert.deepEqual(outcomes([0, 2000, 0, 0, 2000]), [{ value: 0, count: 3 }, { value: 2000, count: 2 }]);
+  assert.deepEqual(outcomes([0, 0, 0]), [{ value: 0, count: 3 }]);
+  assert.equal(outcomes(Array.from({ length: 13 }, (_, i) => i)), null);
+  const runs = {
+    finals: Float64Array.from([0, 0, 0]), spins: Float64Array.from([5, 6, 7]), drawdowns: Float64Array.from([100, 100, 100]),
+    reasons: Uint8Array.from([0, 0, 0]), forcedSpins: Uint32Array.from([0, 0, 0]),
+  };
+  const s = summarize(runs, { startBankroll: 100 });
+  assert.deepEqual(s.outcomes, [{ value: 0, count: 3 }]);
 });
 
 test('auswertung: Zusammenfassung je Lauf', () => {

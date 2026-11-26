@@ -3,6 +3,7 @@
 // right rail = street (row) and sixline (between two rows), zero line = zero bets.
 import { svg } from './dom.js';
 import { colorOf } from '../engine/games/roulette.js';
+import { DEFAULT_CHIPS, chipForAmount, chipLabel, isLightColor } from './chips.js';
 
 const CW = 60; // cell width
 const CH = 44; // cell height
@@ -22,30 +23,21 @@ const YB = YG + 12 * CH;
 const WIDTH = XR + RAIL + 4;
 const HEIGHT = YB + COLH + 2;
 
+function defaultChipStyle(amount) {
+  const c = chipForAmount(DEFAULT_CHIPS, amount);
+  const light = isLightColor(c.color);
+  return { fill: c.color, text: light ? '#1b1f1c' : '#ffffff', light };
+}
+
 export function betKey(bet) {
   return `${bet.type}|${(bet.fields ?? []).join(';')}`;
 }
 
-function chipColor(amount) {
-  if (amount >= 500) return '#6b3fa0';
-  if (amount >= 100) return '#222';
-  if (amount >= 25) return '#1d7a3e';
-  if (amount >= 10) return '#1f5fbf';
-  if (amount >= 5) return '#c0392b';
-  return '#8a8f8c';
-}
-
-function chipText(amount) {
-  if (amount >= 10000) return `${Math.round(amount / 1000)}k`;
-  if (amount >= 1000) return `${(Math.round(amount / 100) / 10).toString().replace('.', ',')}k`;
-  return String(Math.round(amount * 100) / 100).replace('.', ',');
-}
-
 /**
  * @param {object} game  roulette game
- * @param {{onBet: (bet: {type, fields}) => void, onHover?: (text: string) => void}} handlers
+ * @param {{onBet: (bet: {type, fields}) => void, onHover?: (text: string) => void, chipStyle?: (amount: number) => {fill, text, light}}} handlers
  */
-export function createTable(game, { onBet, onHover = () => {} }) {
+export function createTable(game, { onBet, onHover = () => {}, chipStyle = defaultChipStyle }) {
   const american = game.variant === 'american';
   const zones = new Map();
   const cells = new Map();
@@ -213,9 +205,13 @@ export function createTable(game, { onBet, onHover = () => {} }) {
     const draw = (bet, extraClass, offsetY = 0) => {
       const z = zones.get(betKey(bet));
       if (!z) return;
-      const g = svg('g', { class: `rt-chip ${extraClass}` },
-        svg('circle', { cx: z.center.x, cy: z.center.y + offsetY, r: 11, fill: chipColor(bet.amount) }),
-        svg('text', { x: z.center.x, y: z.center.y + offsetY, 'text-anchor': 'middle', 'dominant-baseline': 'central', text: chipText(bet.amount) }));
+      const style = chipStyle(bet.amount);
+      const g = svg('g', { class: `rt-chip ${extraClass}${style.light ? ' light' : ''}` },
+        svg('circle', { class: 'rt-chip-ring', cx: z.center.x, cy: z.center.y + offsetY, r: 13 }),
+        svg('circle', { cx: z.center.x, cy: z.center.y + offsetY, r: 11, style: `fill:${style.fill}` }),
+        svg('text', {
+          x: z.center.x, y: z.center.y + offsetY, 'text-anchor': 'middle', 'dominant-baseline': 'central', style: `fill:${style.text}`, text: chipLabel(bet.amount),
+        }));
       chipLayer.append(g);
     };
     for (const bet of bets) draw(bet, '');

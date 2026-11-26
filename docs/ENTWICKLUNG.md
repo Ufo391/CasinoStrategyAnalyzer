@@ -17,7 +17,7 @@ engine/
   forced.js                Debug: festgelegte Ergebnisse
   session.js               Tisch-Session: Limits, Guthaben, Abrechnung
   simulator.js             Lauf-Schleife, Ende-Bedingungen
-  stats.js                 Auswertung, Histogramm
+  stats.js                 Auswertung, Histogramm, Verteilung der Endstände
   strategy-loader.js       Laden und Prüfen von Strategie-Code
 strategies/                flat, martingale, dalembert, fibonacci, custom-example, index.js
 export/csv.js              CSV-Export
@@ -58,6 +58,7 @@ docs/                      Dokumentation
 | CSV-Format gegen [EXPORT.md](EXPORT.md) | `csv.test.js`, `docs.test.js` |
 | Einzellauf nachspielen, Verlauf des Kontostands | `simulator.test.js` |
 | YouTube-Links erkennen | `youtube.test.js` |
+| Jetons: Farbwahl, Prüfung, Farbe je Einsatz | `chips.test.js` |
 
 - Testfälle nutzen die Debug-Funktion (siehe [MANUELLES_SPIELEN.md](MANUELLES_SPIELEN.md)).
 

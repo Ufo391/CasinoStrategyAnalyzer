@@ -12,10 +12,12 @@ import { historyCsv, summaryCsv, csvFileName } from '../export/csv.js';
 import { VARIANT_LABELS, RULE_LABELS } from './simulation.js';
 import { createBankrollChart } from './linechart.js';
 import * as sound from './sound.js';
+import { normalizeChips, addChip, removeChip, validateChipValue, chipForAmount, isLightColor, chipLabel } from './chips.js';
+import { createChipPicker } from './chip-picker.js';
 
 const STATE_KEY = 'manualSession';
 const CHIP_KEY = 'manualChip';
-const CHIP_VALUES = [1, 5, 10, 25, 100, 500];
+const CHIPS_KEY = 'manualChips';
 const LOG_ROWS = 200;
 
 let state = null; // persisted inputs
@@ -25,6 +27,9 @@ let records = [];
 let table = null;
 let undoStack = [];
 let chip = 10;
+let chips = [];
+let picker = null;
+let removeMode = false;
 let chart = null;
 
 function defaultSettings() {
@@ -64,7 +69,7 @@ function rebuild() {
   }
   session.forced.push(...state.queue);
   undoStack = [];
-  table = createTable(game, { onBet: tapBet, onHover: (text) => { $('#m-hover-info').textContent = text; } });
+  table = createTable(game, { onBet: tapBet, onHover: showHoverInfo, chipStyle });
   $('#m-table').textContent = '';
   $('#m-table').append(table.el);
   fillTypeSelect();
@@ -124,8 +129,28 @@ function reduceBet(bet, amount) {
 
 function tapBet(bet) {
   if (state.ended) return;
-  if ($('#m-remove-mode').checked) reduceBet(bet, chip);
+  if (removeMode) reduceBet(bet, chip);
   else addBet(bet, chip);
+}
+
+function showHoverInfo(text) {
+  const prefix = removeMode ? 'Entfernen: ' : '';
+  $('#m-hover-info').textContent = text ? `${prefix}${text}` : (removeMode ? 'Entfernen aktiv: Antippen nimmt einen Jeton weg.' : '');
+}
+
+/** Colour of a bet on the table: the matching chip, or the largest chip below the amount. */
+function chipStyle(amount) {
+  const c = chipForAmount(chips, amount);
+  return { fill: c.color, text: isLightColor(c.color) ? '#1b1f1c' : '#ffffff', light: isLightColor(c.color) };
+}
+
+function setRemoveMode(on) {
+  removeMode = on;
+  const button = $('#m-remove-mode');
+  button.setAttribute('aria-pressed', String(on));
+  $('#m-table').classList.toggle('removing', on);
+  showHoverInfo('');
+  if (on) toast('Entfernen aktiv: Antippen nimmt Jetons weg');
 }
 
 // ---------- spin ----------
@@ -285,14 +310,15 @@ function render() {
   spinButton.disabled = state.ended || rolling;
   const mobileSpin = $('#m-spin-mobile');
   mobileSpin.classList.toggle('debug', debugActive);
-  mobileSpin.classList.toggle('primary', !debugActive);
-  mobileSpin.textContent = debugActive ? `Drehen (${queue[0]})` : 'Drehen';
+  const spinLabel = debugActive ? `Drehen (Debug: nächstes Ergebnis ${queue[0]})` : 'Drehen';
+  mobileSpin.setAttribute('aria-label', spinLabel);
+  mobileSpin.title = spinLabel;
   mobileSpin.disabled = state.ended || rolling;
   $('#m-bar-bankroll').textContent = money(bankroll);
   $('#m-bar-stake').textContent = money(stake);
   const barResult = $('#m-bar-result');
   barResult.textContent = last ? String(last.number) : '–';
-  barResult.className = `num-chip ${last ? colorClass(last.color) : 'green'}${last && last.forced ? ' forced' : ''}`;
+  barResult.className = `num-chip mobile-only ${last ? colorClass(last.color) : 'green'}${last && last.forced ? ' forced' : ''}`;
   const queueEl = $('#m-queue');
   queueEl.textContent = '';
   queue.forEach((v, i) => {
@@ -491,30 +517,43 @@ function startNew(settings, { askFirst = true, newSeed = false } = {}) {
 
 // ---------- chips ----------
 
-function renderChips() {
-  const bar = $('#m-chips');
-  bar.textContent = '';
-  const colors = { 1: '#8a8f8c', 5: '#c0392b', 10: '#1f5fbf', 25: '#1d7a3e', 100: '#222', 500: '#6b3fa0' };
-  for (const v of CHIP_VALUES) {
-    bar.append(h('button', {
-      type: 'button', class: 'chip-btn', role: 'radio', 'aria-checked': String(chip === v), style: `background:${colors[v]}`,
-      'aria-label': `Jeton ${v}`, onclick: () => setChip(v),
-    }, String(v)));
-  }
-  const custom = h('input', { type: 'number', min: '0.01', step: 'any', placeholder: 'eigener', 'aria-label': 'Eigener Jetonwert', inputmode: 'decimal' });
-  if (!CHIP_VALUES.includes(chip)) custom.value = String(chip);
-  custom.addEventListener('change', () => {
-    const v = numberValue(custom);
-    if (v && v > 0) setChip(v, false);
-  });
-  bar.append(h('label', { class: 'chip-custom' }, custom));
+function saveChips() {
+  storage.save(CHIPS_KEY, chips.filter((c) => !c.builtin));
 }
 
-function setChip(value, rerender = true) {
+function setChip(value) {
   chip = value;
   storage.save(CHIP_KEY, chip);
   $('#m-form-amount').value = String(chip);
-  if (rerender) renderChips();
+  if (picker) picker.render();
+}
+
+function initChips() {
+  const stored = storage.load(CHIPS_KEY, null);
+  chips = normalizeChips(Array.isArray(stored) ? stored : null);
+  const saved = Number(storage.load(CHIP_KEY, 10));
+  chip = chips.some((c) => c.value === saved) ? saved : (chips.find((c) => c.value === 10) ?? chips[0]).value;
+  picker = createChipPicker({
+    container: $('#m-chip-picker'),
+    getChips: () => chips,
+    getSelected: () => chip,
+    onSelect: setChip,
+    onAdd: (value) => {
+      const error = validateChipValue(value, chips);
+      if (error) return error;
+      chips = addChip(chips, value);
+      saveChips();
+      toast(`Jeton ${chipLabel(value)} hinzugefügt`);
+      return null;
+    },
+    onRemove: (value) => {
+      chips = removeChip(chips, value);
+      saveChips();
+      if (chip === value) setChip((chips.find((c) => c.value === 10) ?? chips[0]).value);
+      render();
+      toast(`Jeton ${chipLabel(value)} gelöscht`);
+    },
+  });
 }
 
 // ---------- init ----------
@@ -522,7 +561,7 @@ function setChip(value, rerender = true) {
 export function initManual() {
   chart = createBankrollChart({ startBankroll: 0 });
   $('#m-chart').append(chart.el);
-  chip = Number(storage.load(CHIP_KEY, 10)) || 10;
+  initChips();
   const saved = storage.load(STATE_KEY, null);
   try {
     if (!saved || saved.version !== 1) throw new Error('no state');
@@ -534,11 +573,11 @@ export function initManual() {
   }
   writeSettings(state.settings);
   $('#m-form-amount').value = String(chip);
-  renderChips();
   render();
 
   $('#m-spin').addEventListener('click', spin);
   $('#m-spin-mobile').addEventListener('click', spin);
+  $('#m-remove-mode').addEventListener('click', () => setRemoveMode(!removeMode));
   $('#m-undo').addEventListener('click', () => {
     const prev = undoStack.pop();
     if (prev) setPending(prev, { remember: false });
