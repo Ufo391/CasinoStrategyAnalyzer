@@ -28,8 +28,11 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 | `simulation.worker.js` | Führt Prüfungen und Simulationen im Hintergrund aus |
 | `export/csv.js` | Erzeugt CSV aus Verlauf und Zusammenfassung |
 | `ui/app.js` | Einstieg, Tab-Navigation |
-| `ui/simulation.js` | Formular, Worker-Steuerung, Ergebnis, Histogramm (`ui/histogram.js`), Vergleich |
-| `ui/manual.js` | Manueller Modus und Debug-Warteschlange, Tisch in `ui/table.js` |
+| `ui/simulation.js` | Formular, Worker-Steuerung, Ergebnis, Histogramm (`ui/histogram.js`), Einzellauf, Vergleich |
+| `ui/linechart.js` | Linien-Chart des Kontostands über die Spins (Simulation und Manuell) |
+| `ui/manual.js` | Manueller Modus und Debug-Warteschlange, Tisch in `ui/table.js`, Sounds über `ui/sound.js` |
+| `ui/settings.js` | Bereich Einstellungen; Werte in `ui/settings-store.js` |
+| `ui/music.js` | Hintergrundmusik über die YouTube-IFrame-API, Link-Erkennung in `ui/youtube-url.js` |
 | `ui/editor.js` | Strategie-Editor; Ablage der Strategien in `ui/strategies.js` |
 | `ui/dom.js`, `ui/storage.js` | Hilfsfunktionen für DOM, Formatierung und localStorage |
 | `tests/` | Eigener Test-Runner und Tests, siehe [ENTWICKLUNG.md](ENTWICKLUNG.md) |
@@ -49,8 +52,9 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 
 ## Web Worker
 - Die Simulation läuft im Worker (`simulation.worker.js`, Modul-Worker), damit die Oberfläche nicht einfriert.
-- Nachrichten der Oberfläche: `{ type: 'start', code, config }` und `{ type: 'check', id, code }`.
+- Nachrichten der Oberfläche: `{ type: 'start', code, config }`, `{ type: 'check', id, code }` und `{ type: 'replay', code, config, run }`.
 - Antworten: `started`, `progress` (höchstens alle 100 ms), `done` mit dem Ergebnis (Kennzahlen je Lauf als typisierte Arrays, übertragen ohne Kopie) oder `error` mit Meldung, Zeile, Lauf und Spin.
+- `replay` spielt einen einzelnen Lauf einer fertigen Simulation mit seinem Seed nach (`replayRun` in `engine/simulator.js`) und liefert den Verlauf des Kontostands je Spin (höchstens 2 Mio. Spins) sowie die ersten 5.000 Spins im Detail. Antwort: `replayed`. Das Ergebnis ist identisch mit dem Lauf der Simulation (Test in `simulator.test.js`).
 - **Abbruch:** Die Oberfläche beendet den Worker (`terminate`). Eine laufende Schleife verarbeitet keine Nachrichten, deshalb gibt es keine Abbruch-Nachricht.
 - Für die Prüfung von Strategien im Editor gibt es einen zweiten, dauerhaften Worker. Antwortet er nicht innerhalb von 4 Sekunden (z. B. Endlosschleife beim Laden), wird er beendet und neu gestartet.
 
@@ -59,6 +63,11 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 - **Entschieden:** Ausführung über `new Function` im Worker. Der Code erhält verdeckte Namen für Browser-Objekte (`fetch`, `self`, `globalThis`, `localStorage`, `XMLHttpRequest`, `importScripts` und weitere sind `undefined`). `Math.random` wirft einen Fehler, weil Strategien keinen Zufall verwenden dürfen.
 - Das ist ein Schutz gegen Versehen, keine Sicherheitsgrenze: Wer will, kommt an die echten Objekte heran. Die Oberfläche warnt deshalb dauerhaft im Editor und vor jedem Hochladen.
 - Jeder Lauf erhält ein frisches Strategie-Objekt (der Code wird pro Lauf neu ausgewertet). Zustand aus einem Lauf kann so nicht in den nächsten gelangen.
+
+## Musik und Sounds
+- **Sounds** werden mit der Web Audio API erzeugt (keine Audiodateien). Browser erlauben Ton erst nach einer Nutzeraktion; der Audio-Kontext wird deshalb im Klick auf „Drehen“ entsperrt.
+- **Musik:** Die YouTube-IFrame-API (`https://www.youtube.com/iframe_api`) wird erst geladen, wenn ein Link abgespielt wird. Der Player nutzt `youtube-nocookie.com`.
+- Der Player liegt in einem festen Container außerhalb der Bereiche (`#music-dock`). So läuft die Musik beim Wechsel der Bereiche weiter. Ein iframe darf nicht im DOM verschoben werden, sonst lädt er neu; ausgeblendet wird er deshalb per CSS außerhalb des sichtbaren Bereichs, nicht mit `display: none`.
 
 ## Speicherung im Browser
 | Schlüssel (`casino-sim:` + …) | Inhalt |
@@ -69,5 +78,8 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 | `comparisons` | Vergleichsliste der letzten 30 Simulationen |
 | `manualSession` | laufende manuelle Session (Eingaben je Spin) |
 | `manualChip` | gewählter Jetonwert |
+| `settings` | Einstellungen: Sounds, YouTube-Link, Lautstärke, Video anzeigen |
+
+Hochgeladene Dateien werden im Browser gelesen (`File.text()`) und nur dort gespeichert. Die Seite hat keinen Server, an den etwas geschickt wird; GitHub Pages liefert nur die statischen Dateien aus. Alle Seiten unter `ufo391.github.io` teilen sich denselben Ursprung und damit denselben localStorage, deshalb beginnen alle Schlüssel mit `casino-sim:`.
 
 Die manuelle Session wird als Liste der Eingaben gespeichert (Wetten und ggf. vorgegebenes Ergebnis je Spin). Beim Laden wird sie mit demselben Seed nachgespielt und ist dadurch exakt wiederhergestellt.

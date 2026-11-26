@@ -21,9 +21,11 @@ engine/
   strategy-loader.js       Laden und Prüfen von Strategie-Code
 strategies/                flat, martingale, dalembert, fibonacci, custom-example, index.js
 export/csv.js              CSV-Export
-ui/                        Oberfläche (app, simulation, manual, table, editor, strategies, histogram, dom, storage, styles.css)
+ui/                        Oberfläche (app, simulation, manual, table, editor, strategies, histogram, linechart,
+                           settings, settings-store, music, youtube-url, sound, dom, storage, styles.css)
 tests/                     Test-Runner (run.mjs, index.html, harness.js) und Tests (*.test.js)
 docs/                      Dokumentation
+.claude/skills/            Projekt-Skill „strategie-implementieren“ für Claude Code
 .nojekyll                  GitHub Pages liefert die Dateien unverändert aus
 ```
 
@@ -54,6 +56,8 @@ docs/                      Dokumentation
 | Gleicher Seed ergibt identische Läufe | `simulator.test.js`, `rng.test.js` |
 | Strategien, Laden, Zeilennummern, Upload/Download | `strategies.test.js` |
 | CSV-Format gegen [EXPORT.md](EXPORT.md) | `csv.test.js`, `docs.test.js` |
+| Einzellauf nachspielen, Verlauf des Kontostands | `simulator.test.js` |
+| YouTube-Links erkennen | `youtube.test.js` |
 
 - Testfälle nutzen die Debug-Funktion (siehe [MANUELLES_SPIELEN.md](MANUELLES_SPIELEN.md)).
 
@@ -84,7 +88,8 @@ docs/                      Dokumentation
 | 4. Strategie-Editor, Upload und Download | erledigt |
 | 5. CSV-Export | erledigt |
 | 6. Auswertung und Histogramm | erledigt |
-| 7. Blackjack | offen |
+| 7. Sounds, Kontostand-Chart, Hintergrundmusik, Strategie-Skill | erledigt |
+| 8. Blackjack | offen |
 
 ## Entschiedene Punkte
 - Oberfläche auf Deutsch, Code auf Englisch.

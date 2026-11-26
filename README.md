@@ -8,6 +8,8 @@ Casinospiele im Schnelldurchlauf simulieren und Einsatzstrategien anhand ihres E
 - **Simulation:** Strategie spielt viele Läufe im Hintergrund (Web Worker), mit Fortschritt, Auswertung, Histogramm, Vergleich und CSV-Export. Reproduzierbar über einen Seed.
 - **Manuell:** Selbst am Tisch setzen und drehen, mit allen Wettarten des echten Roulettes (europäisch 0, amerikanisch 0/00, La Partage, En Prison).
 - **Debug:** Nächste Ergebnisse vorgeben, z. B. `31, 0, 00`, um Gewinn- und Grenzfälle gezielt zu prüfen.
+- **Einzellauf:** Kontostand eines beliebigen Laufs als Chart über die Spins.
+- **Einstellungen:** Hintergrundmusik per YouTube-Link, Gewinn- und Verlust-Sounds im manuellen Modus.
 - **Strategien:** Als JavaScript im Browser schreiben, prüfen, speichern, als `.js` oder `.json` herunter- und wieder hochladen. Mitgeliefert: Flat, Martingale, D'Alembert, Fibonacci und eine Vorlage.
 
 ## Lokal starten
@@ -20,6 +22,9 @@ python3 -m http.server 8000
 ```sh
 node tests/run.mjs
 ```
+
+## Strategie per Claude umsetzen lassen
+Der Projekt-Skill `.claude/skills/strategie-implementieren/` setzt in Claude Code eine beschriebene Strategie um, prüft sie und ergänzt einen Test. Beispiel: „Implementiere mir Paroli mit drei Gewinnen auf Rot.“
 
 ## Dokumentation
 Übersicht in [VORHABEN.md](VORHABEN.md), Details in [docs/](docs/README.md).

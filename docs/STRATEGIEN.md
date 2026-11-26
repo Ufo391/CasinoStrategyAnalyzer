@@ -93,6 +93,14 @@ Bei En Prison zählt ein gefangener Einsatz für die Progressionen weder als Gew
 ```
 Pflicht ist `code`. Der angezeigte Name kommt aus dem Code. `params` aus der Datei überschreiben beim Hochladen die Standardwerte des Codes.
 
+## Strategie per Claude-Skill umsetzen
+Im Repo liegt der Projekt-Skill `.claude/skills/strategie-implementieren/`. Claude Code nutzt ihn automatisch, wenn man im Repo um eine Strategie bittet, z. B. „Implementiere mir Paroli mit drei Gewinnen“ oder „Setz nach zwei Verlusten auf Schwarz und verdopple“. Der Skill klärt offene Regeln, schreibt die Datei nach dieser Schnittstelle, prüft sie mit festen Ergebnissen (`scripts/check-strategy.mjs`), ergänzt einen Test und trägt sie in `strategies/index.js` ein.
+
+Das Prüfskript lässt sich auch direkt nutzen:
+```sh
+node .claude/skills/strategie-implementieren/scripts/check-strategy.mjs strategies/martingale.js --forced "2,2,1"
+```
+
 ## Strategie testen
 - Im Manuell-Modus lassen sich Wetten einzeln prüfen (siehe [MANUELLES_SPIELEN.md](MANUELLES_SPIELEN.md)).
 - Im Debug-Modus lässt sich ein fester Verlauf vorgeben, um Grenzfälle gezielt auszulösen. Das Lauf-Protokoll unter dem Ergebnis zeigt jeden Spin mit Wetten und Kontostand.

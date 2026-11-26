@@ -1,9 +1,10 @@
 // Simulation tab: configuration form, worker control, evaluation and comparison.
-import { $, h, money, signedMoney, int, pct, duration, download, numberValue, sessionId, toast } from './dom.js';
+import { $, h, money, signedMoney, int, pct, duration, download, numberValue, sessionId, toast, colorClass } from './dom.js';
 import * as store from './strategies.js';
 import * as storage from './storage.js';
 import { renderHistogram } from './histogram.js';
-import { createRoulette } from '../engine/games/roulette.js';
+import { createRoulette, numberIndex } from '../engine/games/roulette.js';
+import { createBankrollChart } from './linechart.js';
 import { parseForcedInput } from '../engine/forced.js';
 import { parseSeed, randomSeed } from '../engine/rng.js';
 import { END_REASONS } from '../engine/stats.js';
@@ -284,6 +285,7 @@ function start(event) {
   showProgress({ runsDone: 0, runs: config.runs, totalSpins: 0, elapsedMs: 0 });
   const id = sessionId('sim');
   const startedAt = new Date();
+  const code = strategy.code;
   let meta = null;
   lastMessageAt = Date.now();
 
@@ -303,7 +305,7 @@ function start(event) {
     else if (msg.type === 'done') {
       stopWorker();
       setRunning(false);
-      lastResult = { ...msg.result, sessionId: id, startedAt, strategyId: strategy.id, strategyName: meta?.name ?? strategy.name };
+      lastResult = { ...msg.result, sessionId: id, startedAt, code, strategyId: strategy.id, strategyName: meta?.name ?? strategy.name };
       renderResult(lastResult);
       addComparison(lastResult);
       toast('Simulation fertig');
@@ -320,7 +322,7 @@ function start(event) {
     setRunning(false);
     renderError({ message: e.message || 'Der Worker konnte nicht gestartet werden.', phase: 'engine' }, strategy);
   };
-  worker.postMessage({ type: 'start', code: strategy.code, config });
+  worker.postMessage({ type: 'start', code, config });
 }
 
 function abort() {
@@ -430,36 +432,108 @@ function renderResult(result) {
     h('button', { type: 'button', class: 'btn', onclick: exportSummary }, `CSV Zusammenfassung (${runsText(config.runs)})`)));
   box.append(h('p', { class: 'hint' }, `Session ${result.sessionId} · CSV-Format ${CSV_VERSION}`));
 
-  if (result.logs.length > 0) renderLogPreview(box, result);
+  renderRunSection(box, result);
 }
 
-function renderLogPreview(box, result) {
-  const game = createRoulette({ variant: result.config.variant, rule: result.config.rule });
-  const select = h('select', { 'aria-label': 'Lauf wählen' },
-    result.logs.map((log, i) => h('option', { value: String(i) }, `Lauf ${log.run}${log.mode === 'debug' ? ' (Debug)' : ''}`)));
-  const tableWrap = h('div', { class: 'table-scroll' });
-  const draw = () => {
-    const log = result.logs[Number(select.value)];
-    const rows = log.spins.slice(0, LOG_PREVIEW_SPINS).map((s) => {
-      const payout = s.bets.reduce((acc, b) => acc + b.payout, 0);
-      return h('tr', { class: s.forced ? 'forced' : '' },
-        h('td', { class: 'num' }, int(s.spin)),
-        h('td', {}, h('span', { class: `num-chip ${s.color === 'rot' ? 'red' : s.color === 'schwarz' ? 'black' : 'green'}${s.forced ? ' forced' : ''}` }, String(s.number))),
-        h('td', {}, s.bets.length ? s.bets.map((b) => `${game.describeBet(b)}: ${money(b.amount)}`).join(', ') : '–'),
-        h('td', { class: `num ${payout > 0 ? 'pos' : payout < 0 ? 'neg' : ''}` }, s.bets.length ? signedMoney(payout) : ''),
-        h('td', { class: 'num' }, money(s.bankroll)));
-    });
-    tableWrap.textContent = '';
-    tableWrap.append(h('table', { class: 'data' },
-      h('thead', {}, h('tr', {}, h('th', { class: 'num' }, 'Spin'), h('th', {}, 'Zahl'), h('th', {}, 'Wetten'), h('th', { class: 'num' }, 'Gewinn'), h('th', { class: 'num' }, 'Kontostand'))),
-      h('tbody', {}, rows)));
-    if (log.spins.length > LOG_PREVIEW_SPINS) {
-      tableWrap.append(h('p', { class: 'hint' }, `Erste ${LOG_PREVIEW_SPINS} von ${int(log.spins.length)} Spins. Alle stehen im CSV-Verlauf.`));
+function logTable(game, spins) {
+  const rows = spins.slice(0, LOG_PREVIEW_SPINS).map((s) => {
+    const payout = s.bets.reduce((acc, b) => acc + b.payout, 0);
+    return h('tr', { class: s.forced ? 'forced' : '' },
+      h('td', { class: 'num' }, int(s.spin)),
+      h('td', {}, h('span', { class: `num-chip ${colorClass(s.color)}${s.forced ? ' forced' : ''}` }, String(s.number))),
+      h('td', {}, s.bets.length ? s.bets.map((b) => `${game.describeBet(b)}: ${money(b.amount)}`).join(', ') : '–'),
+      h('td', { class: `num ${payout > 0 ? 'pos' : payout < 0 ? 'neg' : ''}` }, s.bets.length ? signedMoney(payout) : ''),
+      h('td', { class: 'num' }, money(s.bankroll)));
+  });
+  const wrap = h('div', { class: 'table-scroll' }, h('table', { class: 'data' },
+    h('thead', {}, h('tr', {}, h('th', { class: 'num' }, 'Spin'), h('th', {}, 'Zahl'), h('th', {}, 'Wetten'), h('th', { class: 'num' }, 'Gewinn'), h('th', { class: 'num' }, 'Kontostand'))),
+    h('tbody', {}, rows)));
+  return wrap;
+}
+
+let replayWorker = null;
+let replayToken = 0;
+
+/** Chart and spin table of one run. Runs without a stored log are played again in a worker. */
+function renderRunSection(box, result) {
+  const { stats, config } = result;
+  const game = createRoulette({ variant: config.variant, rule: config.rule });
+  const runInput = h('input', { type: 'number', min: '1', max: String(config.runs), step: '1', value: '1', inputmode: 'numeric', 'aria-label': 'Laufnummer' });
+  const info = h('div');
+  const chart = createBankrollChart({ startBankroll: config.startBankroll });
+  const tableBox = h('div');
+
+  const show = (run) => {
+    if (!Number.isInteger(run) || run < 1 || run > config.runs) {
+      info.replaceChildren(h('p', { class: 'field-error' }, `Bitte eine Laufnummer von 1 bis ${int(config.runs)} eingeben.`));
+      return;
     }
+    runInput.value = String(run);
+    const token = ++replayToken;
+    const i = run - 1;
+    const meta = [
+      `Lauf ${int(run)}`, `Seed ${result.runs.seeds[i]}`, `Ende: ${REASON_LABELS[END_REASONS[result.runs.reasons[i]]]}`,
+      `${int(result.runs.spins[i])} Spins`, `Endkontostand ${money(result.runs.finals[i])}`, `max. Drawdown ${money(result.runs.drawdowns[i])}`,
+    ].join(' · ');
+    const forcedNote = result.runs.forcedSpins[i] > 0 ? h('span', { class: 'badge danger' }, 'Debug') : null;
+
+    const draw = (bankroll, numbers, forced, spins, note) => {
+      if (token !== replayToken) return;
+      info.replaceChildren(...[h('p', { class: 'meta-line' }, meta, ' ', forcedNote), note ? h('p', { class: 'hint' }, note) : null].filter(Boolean));
+      chart.update(bankroll, { numbers, forced });
+      tableBox.replaceChildren(...[h('h4', {}, 'Spins'), logTable(game, spins),
+        spins.length > LOG_PREVIEW_SPINS ? h('p', { class: 'hint' }, `Erste ${LOG_PREVIEW_SPINS} von ${int(result.runs.spins[i])} Spins.`) : null].filter(Boolean));
+    };
+
+    const log = result.logs.find((l) => l.run === run);
+    if (log && log.spins.length === result.runs.spins[i]) {
+      const bankroll = Float64Array.from([config.startBankroll, ...log.spins.map((s) => s.bankroll)]);
+      draw(bankroll, log.spins.map((s) => numberIndex(s.number)), log.spins.map((s) => (s.forced ? 1 : 0)), log.spins, null);
+      return;
+    }
+
+    if (replayWorker) replayWorker.terminate();
+    info.replaceChildren(h('p', { class: 'hint' }, `Lauf ${int(run)} wird nachgespielt …`));
+    replayWorker = new Worker(new URL('../simulation.worker.js', import.meta.url), { type: 'module' });
+    replayWorker.onmessage = (e) => {
+      const msg = e.data;
+      replayWorker.terminate();
+      replayWorker = null;
+      if (token !== replayToken) return;
+      if (msg.type === 'replayed') {
+        const r = msg.result;
+        const note = r.trace.truncated ? `Der Verlauf zeigt die ersten ${int(r.trace.bankroll.length - 1)} Spins.` : null;
+        draw(r.trace.bankroll, r.trace.numbers, r.trace.forced, r.log, note);
+      } else if (msg.type === 'error') {
+        info.replaceChildren(h('div', { class: 'notice danger' }, `Lauf konnte nicht nachgespielt werden: ${msg.error.message}`));
+      }
+    };
+    replayWorker.onerror = (e) => {
+      e.preventDefault();
+      info.replaceChildren(h('div', { class: 'notice danger' }, 'Lauf konnte nicht nachgespielt werden.'));
+    };
+    replayWorker.postMessage({ type: 'replay', code: result.code, config, run });
   };
-  select.addEventListener('change', draw);
-  box.append(h('div', { class: 'card-head' }, h('h3', {}, 'Lauf-Protokoll'), select), tableWrap);
-  draw();
+
+  const quick = stats.count > 0
+    ? [['Bester', stats.best.run], ['Schlechtester', stats.worst.run], ['Größter Drawdown', stats.maxDrawdown.run]]
+    : [];
+  box.append(
+    h('h3', {}, 'Einzellauf'),
+    h('p', { class: 'hint' }, 'Kontostand über die Spins eines Laufs. Läufe ohne gespeicherten Verlauf werden mit ihrem Seed im Hintergrund exakt nachgespielt.'),
+    h('div', { class: 'run-controls' },
+      h('label', {}, 'Lauf', runInput),
+      h('button', { type: 'button', class: 'btn', onclick: () => show(Number(runInput.value)) }, 'Anzeigen'),
+      quick.map(([label, run]) => h('button', { type: 'button', class: 'btn small', onclick: () => show(run) }, `${label} (${int(run)})`))),
+    info, chart.el, tableBox,
+  );
+  runInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      show(Number(runInput.value));
+    }
+  });
+  show(1);
 }
 
 function exportHistory() {

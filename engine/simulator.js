@@ -1,6 +1,7 @@
 // Run loop, end conditions and bookkeeping (see docs/SIMULATION.md).
 // Pure module: runs in the worker and in tests the same way.
 import { createGame } from './games/index.js';
+import { numberIndex } from './games/roulette.js';
 import { createRng, deriveSeed } from './rng.js';
 import { createForcedQueue } from './forced.js';
 import { createTableSession, round2 } from './session.js';
@@ -111,9 +112,10 @@ function compactBet(outcome) {
  * @param {Array} [options.forcedValues] forced results for this run
  * @param {boolean} [options.record]     keep a spin log
  * @param {number} [options.maxLogSpins] maximum number of spins in the log
+ * @param {number} [options.traceSpins]  record the bankroll after each spin (for charts), up to this many spins
  * @param {Function} [options.onTick]    called every 16384 spins with the spin count
  */
-export function runOne({ cfg, strategy, run = 1, seed, forcedValues = [], record = false, maxLogSpins = Infinity, onTick }) {
+export function runOne({ cfg, strategy, run = 1, seed, forcedValues = [], record = false, maxLogSpins = Infinity, traceSpins = 0, onTick }) {
   const game = createGame(cfg.game, { variant: cfg.variant, rule: cfg.rule });
   const rng = createRng(seed);
   const session = createTableSession({
@@ -146,6 +148,8 @@ export function runOne({ cfg, strategy, run = 1, seed, forcedValues = [], record
   };
 
   const log = record ? [] : null;
+  // Compact trace: bankroll[0] is the start, bankroll[i] the balance after spin i.
+  const trace = traceSpins > 0 ? { bankroll: [session.bankroll], numbers: [], forced: [], truncated: false } : null;
   let logTruncated = false;
   let method = 'init';
   let endReason = null;
@@ -215,6 +219,15 @@ export function runOne({ cfg, strategy, run = 1, seed, forcedValues = [], record
           bankroll: rec.bankroll,
         });
       }
+      if (trace) {
+        if (trace.numbers.length < traceSpins) {
+          trace.bankroll.push(rec.bankroll);
+          trace.numbers.push(numberIndex(rec.number));
+          trace.forced.push(rec.forced ? 1 : 0);
+        } else {
+          trace.truncated = true;
+        }
+      }
       if (onTick && (rec.spin & 0x3fff) === 0) onTick(rec.spin);
     }
   } catch (err) {
@@ -236,7 +249,28 @@ export function runOne({ cfg, strategy, run = 1, seed, forcedValues = [], record
     forcedSpins: session.forcedSpins,
     log,
     logTruncated,
+    trace: trace ? {
+      bankroll: Float64Array.from(trace.bankroll),
+      numbers: Uint8Array.from(trace.numbers),
+      forced: Uint8Array.from(trace.forced),
+      truncated: trace.truncated,
+    } : null,
   };
+}
+
+/**
+ * Plays a single run of a finished session again, e.g. to chart it.
+ * Uses the run's derived seed and the session's forced values, so the result equals the original run.
+ */
+export function replayRun(config, strategy, run, { maxLogSpins = 5000, traceSpins = 2_000_000 } = {}) {
+  const cfg = normalizeConfig(config);
+  if (!Number.isInteger(run) || run < 1 || run > cfg.runs) {
+    throw new Error(`Lauf ${run} gibt es nicht (1 bis ${cfg.runs}).`);
+  }
+  const forcedValues = cfg.forced.values.length > 0 && (cfg.forced.scope === 'all' || run === 1) ? cfg.forced.values : [];
+  return runOne({
+    cfg, strategy, run, seed: deriveSeed(cfg.seed, run), forcedValues, record: true, maxLogSpins, traceSpins,
+  });
 }
 
 function defaultNow() {

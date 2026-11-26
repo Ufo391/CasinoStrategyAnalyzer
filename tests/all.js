@@ -6,3 +6,4 @@ import './simulator.test.js';
 import './strategies.test.js';
 import './csv.test.js';
 import './docs.test.js';
+import './youtube.test.js';

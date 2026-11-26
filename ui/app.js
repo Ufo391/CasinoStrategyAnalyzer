@@ -3,10 +3,11 @@ import * as store from './strategies.js';
 import { initSimulation, selectStrategy } from './simulation.js';
 import { initManual } from './manual.js';
 import { initEditor, openStrategy } from './editor.js';
+import { initSettings } from './settings.js';
 import { toast } from './dom.js';
 
-export const APP_VERSION = '0.1.0';
-const TABS = ['simulation', 'manuell', 'strategien', 'hilfe'];
+export const APP_VERSION = '0.2.0';
+const TABS = ['simulation', 'manuell', 'strategien', 'einstellungen', 'hilfe'];
 
 function currentTab() {
   const name = location.hash.replace('#', '');
@@ -17,7 +18,7 @@ function showTab(name) {
   for (const tab of TABS) {
     document.getElementById(`tab-${tab}`).hidden = tab !== name;
   }
-  for (const link of document.querySelectorAll('.tabs a')) {
+  for (const link of document.querySelectorAll('a[data-tab]')) {
     if (link.dataset.tab === name) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
@@ -33,6 +34,13 @@ async function main() {
   document.getElementById('app-version').textContent = `v${APP_VERSION}`;
   showTab(currentTab());
   window.addEventListener('hashchange', () => showTab(currentTab()));
+
+  try {
+    initSettings();
+  } catch (err) {
+    console.error(err);
+    toast(`Einstellungen: ${err.message}`, 'error');
+  }
 
   try {
     initManual();

@@ -7,7 +7,8 @@ Zwei Funktionen für die Entwicklung: selbst spielen, um Strategien zu erarbeite
 - Wetten werden über eine Tischansicht gesetzt, mit allen Wettarten aus [SPIELE.md](SPIELE.md). Der Tisch steht hochkant, damit er auch auf dem Handy passt.
 - Mehrere Wetten pro Spin sind möglich. Wiederholtes Tippen auf dieselbe Stelle erhöht den Einsatz.
 - Nach dem Drehen werden Auszahlungen und Kontostand angezeigt.
-- Der Verlauf wird mitgeschrieben und kann als CSV exportiert werden (siehe [EXPORT.md](EXPORT.md)).
+- Der Verlauf wird mitgeschrieben, als Chart des Kontostands angezeigt und kann als CSV exportiert werden (siehe [EXPORT.md](EXPORT.md)).
+- Nach jedem Spin ertönt ein kurzer Sound: aufsteigend bei Gewinn (Summe des Spins im Plus), absteigend bei Verlust, still bei ±0. Abschaltbar über „Ton“ am Tisch oder in den Einstellungen (siehe [EINSTELLUNGEN.md](EINSTELLUNGEN.md)).
 - Der Nutzer kann die Session jederzeit beenden. Fällt das verfügbare Guthaben unter das Tischminimum, endet die Session automatisch (Pleite).
 - Die Session bleibt beim Neuladen der Seite erhalten.
 

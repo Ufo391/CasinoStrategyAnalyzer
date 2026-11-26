@@ -4,12 +4,14 @@
 import { $, h, money, signedMoney, int, download, numberValue, sessionId, toast, colorClass } from './dom.js';
 import * as storage from './storage.js';
 import { createTable, betKey } from './table.js';
-import { createRoulette } from '../engine/games/roulette.js';
+import { createRoulette, numberIndex } from '../engine/games/roulette.js';
 import { createRng, parseSeed, randomSeed } from '../engine/rng.js';
 import { createForcedQueue, parseForcedInput } from '../engine/forced.js';
 import { createTableSession, round2 } from '../engine/session.js';
 import { historyCsv, summaryCsv, csvFileName } from '../export/csv.js';
 import { VARIANT_LABELS, RULE_LABELS } from './simulation.js';
+import { createBankrollChart } from './linechart.js';
+import * as sound from './sound.js';
 
 const STATE_KEY = 'manualSession';
 const CHIP_KEY = 'manualChip';
@@ -23,6 +25,7 @@ let records = [];
 let table = null;
 let undoStack = [];
 let chip = 10;
+let chart = null;
 
 function defaultSettings() {
   return { variant: 'european', rule: 'none', startBankroll: 1000, min: 1, max: 1000, seed: randomSeed() };
@@ -131,6 +134,7 @@ let rolling = false;
 
 function spin() {
   if (state.ended || rolling) return;
+  sound.unlock(); // inside the click, so the sound may play after the animation
   const bets = state.pending.map((b) => ({ ...b, fields: [...b.fields] }));
   const check = session.checkBets(bets);
   if (check.rejected.length > 0) {
@@ -163,6 +167,7 @@ function animateResult(rec) {
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduce) {
     render();
+    sound.playForPayout(rec.payout);
     return;
   }
   rolling = true;
@@ -181,6 +186,7 @@ function animateResult(rec) {
     clearInterval(timer);
     rolling = false;
     render();
+    sound.playForPayout(rec.payout);
     if (state.ended && state.endReason === 'bust') toast('Pleite – Session beendet', 'error');
   }, 420);
 }
@@ -319,6 +325,15 @@ function render() {
   for (const r of records.slice(-30).reverse()) {
     strip.append(h('span', { class: `num-chip ${colorClass(r.color)}${r.forced ? ' forced' : ''}`, title: `Spin ${r.spin}` }, String(r.number)));
   }
+  const trace = new Float64Array(records.length + 1);
+  trace[0] = s.startBankroll;
+  records.forEach((r, i) => { trace[i + 1] = r.bankroll; });
+  chart.update(trace, {
+    startBankroll: s.startBankroll,
+    numbers: records.map((r) => numberIndex(r.number)),
+    forced: records.map((r) => (r.forced ? 1 : 0)),
+  });
+
   const log = $('#m-log');
   log.textContent = '';
   if (records.length > 0) {
@@ -505,6 +520,8 @@ function setChip(value, rerender = true) {
 // ---------- init ----------
 
 export function initManual() {
+  chart = createBankrollChart({ startBankroll: 0 });
+  $('#m-chart').append(chart.el);
   chip = Number(storage.load(CHIP_KEY, 10)) || 10;
   const saved = storage.load(STATE_KEY, null);
   try {

@@ -39,7 +39,7 @@ Sind mehrere Bedingungen gleichzeitig erfüllt, gilt diese Reihenfolge: Pleite, 
 - Ø und maximale Spins je Lauf
 - Ende-Gründe: Anteil je Bedingung
 - Histogramm der Endkontostände mit Markierung des Startkapitals (auch als Tabelle)
-- Lauf-Protokoll: Spins der aufgezeichneten Läufe mit Wetten, Gewinn und Kontostand (Vorschau der ersten 300 Spins)
+- Einzellauf: Kontostand über die Spins eines beliebigen Laufs als Linien-Chart, dazu die Spins mit Wetten, Gewinn und Kontostand (erste 300). Schnellwahl für besten, schlechtesten Lauf und Lauf mit dem größten Drawdown. Läufe ohne gespeicherten Verlauf werden mit ihrem Seed im Hintergrund exakt nachgespielt.
 
 ## Vergleich
 Jede fertige Simulation wird mit Strategie, Parametern, Einstellungen und Kennzahlen in einer Liste gespeichert (die letzten 30, im Browser). „Übernehmen“ lädt die Einstellungen eines Eintrags zurück in das Formular, z. B. um eine Strategie mit demselben Seed gegen eine andere laufen zu lassen.

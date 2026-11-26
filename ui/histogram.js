@@ -1,7 +1,6 @@
 // Histogram of final bankrolls as inline SVG, with hover tooltip and a table view.
 import { h, svg, money, int, pct } from './dom.js';
 
-const WIDTH = 640;
 const HEIGHT = 240;
 const PAD = { top: 14, right: 12, bottom: 34, left: 44 };
 
@@ -23,12 +22,29 @@ function barPath(x, y, w, hgt) {
  * @param {{bins: Array<{from, to, count}>, min, max}} hist
  * @param {{startBankroll: number, total: number}} options
  */
-export function renderHistogram(hist, { startBankroll, total }) {
-  const wrap = h('div', { class: 'hist-wrap' });
+export function renderHistogram(hist, options) {
+  const outer = h('div');
   if (!hist || hist.bins.length === 0) {
-    wrap.append(h('p', { class: 'empty' }, 'Keine Daten für das Histogramm.'));
-    return wrap;
+    outer.append(h('p', { class: 'empty' }, 'Keine Daten für das Histogramm.'));
+    return outer;
   }
+  // Drawn at the real width of the container, so text keeps its size on phones.
+  const wrap = h('div', { class: 'hist-wrap' });
+  let drawnWidth = 0;
+  const observer = new ResizeObserver((entries) => {
+    const width = Math.round(entries[0].contentRect.width);
+    if (width > 0 && Math.abs(width - drawnWidth) > 4) {
+      drawnWidth = width;
+      wrap.textContent = '';
+      wrap.append(...drawHistogram(hist, options, Math.max(300, width)));
+    }
+  });
+  observer.observe(wrap);
+  outer.append(wrap, histogramTable(hist, options.total));
+  return outer;
+}
+
+function drawHistogram(hist, { startBankroll, total }, WIDTH) {
   const bins = hist.bins;
   const maxCount = Math.max(...bins.map((b) => b.count));
   const step = niceStep(maxCount);
@@ -96,8 +112,11 @@ export function renderHistogram(hist, { startBankroll, total }) {
     if (!nearEdge) root.append(svg('text', { x, y: bottom, 'text-anchor': 'middle', text: `Start ${money(startBankroll)}` }));
   }
 
-  wrap.append(root, tip);
+  return [root, tip];
+}
 
+function histogramTable(hist, total) {
+  const bins = hist.bins;
   const rows = bins.map((b) => h('tr', {},
     h('td', { class: 'num' }, money(b.from)),
     h('td', { class: 'num' }, money(b.to)),
@@ -109,6 +128,5 @@ export function renderHistogram(hist, { startBankroll, total }) {
       h('table', { class: 'data' },
         h('thead', {}, h('tr', {}, h('th', { class: 'num' }, 'von'), h('th', { class: 'num' }, 'bis'), h('th', { class: 'num' }, 'Läufe'), h('th', { class: 'num' }, 'Anteil'))),
         h('tbody', {}, rows))));
-  wrap.append(table);
-  return wrap;
+  return table;
 }

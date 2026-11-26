@@ -2,9 +2,10 @@
 // Messages from the UI:
 //   { type: 'check', id, code }            → { type: 'checked', id, ok, meta | error }
 //   { type: 'start', code, config }        → 'started', 'progress' (repeated), then 'done' or 'error'
+//   { type: 'replay', code, config, run }  → { type: 'replayed', result } with spin log and bankroll trace of one run
 // Abort: the UI terminates the worker, because a running simulation does not process messages.
 import { compileStrategy, StrategyError } from './engine/strategy-loader.js';
-import { runSimulation } from './engine/simulator.js';
+import { runSimulation, replayRun } from './engine/simulator.js';
 
 function serializeError(err) {
   if (err instanceof StrategyError) {
@@ -28,6 +29,18 @@ self.onmessage = (event) => {
       self.postMessage({ type: 'checked', id: msg.id, ok: true, meta });
     } catch (err) {
       self.postMessage({ type: 'checked', id: msg.id, ok: false, error: serializeError(err) });
+    }
+    return;
+  }
+
+  if (msg.type === 'replay') {
+    try {
+      const { factory } = compileStrategy(msg.code);
+      const result = replayRun(msg.config, factory, msg.run);
+      const t = result.trace;
+      self.postMessage({ type: 'replayed', result }, [t.bankroll.buffer, t.numbers.buffer, t.forced.buffer]);
+    } catch (err) {
+      self.postMessage({ type: 'error', error: serializeError(err) });
     }
     return;
   }

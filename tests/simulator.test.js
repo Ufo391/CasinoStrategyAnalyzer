@@ -1,5 +1,5 @@
 import { test, assert } from './harness.js';
-import { runSimulation, runOne, normalizeConfig, checkEnd, runSummaries, END_REASONS, HISTORY_LIMIT } from '../engine/simulator.js';
+import { runSimulation, runOne, replayRun, normalizeConfig, checkEnd, runSummaries, END_REASONS, HISTORY_LIMIT } from '../engine/simulator.js';
 import { deriveSeed } from '../engine/rng.js';
 import { StrategyError } from '../engine/strategy-loader.js';
 import { summarize, histogram, median } from '../engine/stats.js';
@@ -312,4 +312,30 @@ test('fortschritt: wird gemeldet und endet bei allen Läufen', () => {
   assert.ok(reports.length >= 2);
   assert.equal(reports[reports.length - 1].runsDone, 20);
   assert.equal(reports[reports.length - 1].totalSpins, 200);
+});
+
+test('einzellauf: Verlauf des Kontostands und Nachspielen eines Laufs', () => {
+  const cfg = { runs: 20, seed: 77, startBankroll: 200, end: { spins: 150 }, forced: { values: [0, 17], scope: 'first' } };
+  const r = runSimulation(cfg, flatRed(10));
+  for (const run of [1, 7, 20]) {
+    const replay = replayRun(cfg, flatRed(10), run);
+    assert.equal(replay.seed, r.runs.seeds[run - 1], `Seed Lauf ${run}`);
+    assert.equal(replay.finalBankroll, r.runs.finals[run - 1], `Endkontostand Lauf ${run}`);
+    assert.equal(replay.spinsPlayed, r.runs.spins[run - 1], `Spins Lauf ${run}`);
+    assert.equal(replay.maxDrawdown, r.runs.drawdowns[run - 1], `Drawdown Lauf ${run}`);
+    const t = replay.trace;
+    assert.equal(t.bankroll.length, replay.spinsPlayed + 1);
+    assert.equal(t.bankroll[0], 200);
+    assert.equal(t.bankroll[t.bankroll.length - 1], replay.finalBankroll);
+    assert.deepEqual(Array.from(t.bankroll.slice(1, 11)), replay.log.slice(0, 10).map((s) => s.bankroll));
+  }
+  const first = replayRun(cfg, flatRed(10), 1);
+  assert.deepEqual(Array.from(first.trace.numbers.slice(0, 2)), [0, 17]);
+  assert.deepEqual(Array.from(first.trace.forced.slice(0, 3)), [1, 1, 0]);
+  const us = replayRun({ ...cfg, variant: 'american', forced: { values: ['00'] } }, flatRed(10), 1);
+  assert.equal(us.trace.numbers[0], 37, '00 wird als 37 gespeichert');
+  const capped = replayRun(cfg, flatRed(10), 2, { traceSpins: 10 });
+  assert.equal(capped.trace.bankroll.length, 11);
+  assert.equal(capped.trace.truncated, true);
+  assert.throws(() => replayRun(cfg, flatRed(10), 21), /Lauf 21/);
 });

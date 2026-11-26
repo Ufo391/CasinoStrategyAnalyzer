@@ -108,6 +108,15 @@ a { color: var(--accent); }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text); text-decoration: none; margin-right: auto; }
 .brand-logo { width: 26px; height: 26px; color: var(--accent); }
 .tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.header-actions { display: flex; gap: 4px; align-items: center; }
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 8px;
+  border: 1px solid transparent; background: none; color: var(--muted); cursor: pointer; padding: 0;
+}
+.icon-btn svg { width: 20px; height: 20px; }
+.icon-btn:hover { background: var(--surface-2); color: var(--text); }
+.icon-btn[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+.icon-btn.active { color: var(--accent); background: var(--accent-soft); }
 .tabs a {
   padding: 8px 12px; border-radius: 8px; text-decoration: none; color: var(--muted);
   font-weight: 600; white-space: nowrap;
@@ -116,8 +125,9 @@ a { color: var(--accent); }
 .tabs a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
 @media (max-width: 520px) {
   .app-header-inner { padding: 6px 12px; gap: 4px; }
-  .brand { width: 100%; }
-  .tabs { width: 100%; justify-content: space-between; }
+  .brand { order: 1; }
+  .header-actions { order: 2; }
+  .tabs { order: 3; width: 100%; justify-content: space-between; }
   .tabs a { padding: 6px 10px; flex: 1; text-align: center; }
 }
 
@@ -151,7 +161,7 @@ legend { font-weight: 700; font-size: 0.82rem; text-transform: uppercase; letter
 label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; font-weight: 500; min-width: 0; }
 label.check { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; }
 label.check.small { font-size: 0.85rem; }
-input[type="text"], input[type="number"], select, textarea {
+input[type="text"], input[type="number"], input[type="url"], select, textarea {
   font: inherit; color: var(--text); background: var(--surface);
   border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; width: 100%; min-width: 0;
 }
@@ -256,6 +266,22 @@ details.card.debug-box { padding-left: 14px; }
   font-size: 0.8rem; white-space: nowrap; transform: translate(-50%, -110%);
 }
 
+.line-wrap { position: relative; min-height: 40px; }
+.linechart { width: 100%; height: auto; display: block; }
+.linechart .axis { stroke: var(--border); }
+.linechart text { fill: var(--muted); font-size: 11px; font-family: inherit; font-variant-numeric: tabular-nums; }
+.linechart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.linechart .start-line { stroke: var(--text); stroke-width: 1; opacity: 0.55; }
+.linechart .ref-label { fill: var(--text); opacity: 0.75; }
+.linechart .end-dot, .linechart .cursor-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.linechart .end-label { fill: var(--text); font-weight: 650; }
+.linechart .cursor { stroke: var(--muted); stroke-width: 1; }
+.chart-tip {
+  position: absolute; pointer-events: none; background: var(--text); color: var(--surface); padding: 4px 8px; border-radius: 6px;
+  font-size: 0.8rem; white-space: nowrap; transform: translate(-50%, -120%); z-index: 2;
+}
+.run-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 8px; }
+.run-controls label { width: 110px; }
 .table-scroll { overflow-x: auto; max-height: 420px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-top: 8px; }
 table.data { border-collapse: collapse; width: 100%; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 table.data th, table.data td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
@@ -395,3 +421,26 @@ table.data tbody tr:hover td { background: var(--surface-2); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 @media (max-width: 979px) { .toast { bottom: calc(92px + env(safe-area-inset-bottom)); } }
 .toast.error { background: var(--danger); color: #fff; }
+
+/* Settings */
+.settings-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); max-width: 820px; }
+.settings-grid .card { margin-bottom: 0; }
+.settings-grid label { margin-top: 10px; }
+.settings-grid ul.hint { padding-left: 18px; margin: 0; display: grid; gap: 4px; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+h4 { font-size: 0.9rem; margin: 14px 0 6px; color: var(--muted); }
+
+/* YouTube player dock: fixed outside the tab panels so the music keeps playing */
+.music-dock {
+  position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 40; width: 320px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); overflow: hidden;
+}
+.music-dock.offscreen { left: -10000px; right: auto; top: 0; bottom: auto; }
+.music-dock-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 4px 4px 10px; font-size: 0.82rem; font-weight: 600; }
+.music-dock-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.music-dock-head button { border: 0; background: none; color: var(--muted); font-size: 1.2rem; cursor: pointer; padding: 2px 8px; border-radius: 6px; }
+.music-dock-frame { aspect-ratio: 16 / 9; background: #000; }
+.music-dock-frame iframe, .music-dock-frame > div { width: 100%; height: 100%; display: block; border: 0; }
+@media (max-width: 979px) {
+  .music-dock { width: 240px; right: 12px; bottom: calc(96px + env(safe-area-inset-bottom)); }
+}
