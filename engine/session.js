@@ -26,6 +26,7 @@ export function createTableSession({ game, rng, startBankroll, limits, forced })
   let spin = 0;
   let peak = bankroll;
   let maxDrawdown = 0;
+  let maxDrawdownRatio = 0; // largest decline as share of the peak before it (0–1)
   let forcedSpins = 0;
 
   function available() {
@@ -87,6 +88,7 @@ export function createTableSession({ game, rng, startBankroll, limits, forced })
     if (bankroll > peak) peak = bankroll;
     const drawdown = peak - bankroll;
     if (drawdown > maxDrawdown) maxDrawdown = round2(drawdown);
+    if (peak > 0 && drawdown / peak > maxDrawdownRatio) maxDrawdownRatio = drawdown / peak;
 
     return {
       spin,
@@ -120,6 +122,10 @@ export function createTableSession({ game, rng, startBankroll, limits, forced })
     },
     get maxDrawdown() {
       return maxDrawdown;
+    },
+    /** Largest decline from a peak, as a share of that peak (0–1). */
+    get maxDrawdownRatio() {
+      return maxDrawdownRatio;
     },
     get forcedSpins() {
       return forcedSpins;

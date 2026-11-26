@@ -7,7 +7,7 @@ import { createRoulette, numberIndex } from '../engine/games/roulette.js';
 import { createBankrollChart } from './linechart.js';
 import { parseForcedInput } from '../engine/forced.js';
 import { parseSeed, randomSeed } from '../engine/rng.js';
-import { END_REASONS } from '../engine/stats.js';
+import { END_REASONS, RANKINGS, rankRuns, countPeaks, countDrawdowns } from '../engine/stats.js';
 import { runSummaries } from '../engine/simulator.js';
 import { historyCsv, summaryCsv, csvFileName, CSV_VERSION } from '../export/csv.js';
 
@@ -360,6 +360,11 @@ function renderError(error, strategy) {
   );
 }
 
+/** "Lauf 3" or "Lauf 3 · einer von 611" if several runs share the value. */
+function tieText(entry) {
+  return entry.ties > 1 ? `Lauf ${int(entry.run)} · einer von ${int(entry.ties)}` : `Lauf ${int(entry.run)}`;
+}
+
 function runsText(n) {
   return `${int(n)} ${n === 1 ? 'Lauf' : 'Läufe'}`;
 }
@@ -408,13 +413,15 @@ function renderResult(result) {
     box.append(h('div', { class: 'kpis' },
       kpi('Ø Endkontostand', money(stats.mean), `${signedMoney(stats.meanProfit)} je Lauf`, tone(stats.mean)),
       kpi('Median', money(stats.median), null, tone(stats.median)),
-      kpi('Bester Lauf', money(stats.best.value), `Lauf ${int(stats.best.run)}`),
-      kpi('Schlechtester Lauf', money(stats.worst.value), `Lauf ${int(stats.worst.run)}`),
+      kpi('Bester Lauf', money(stats.best.value), tieText(stats.best)),
+      kpi('Schlechtester Lauf', money(stats.worst.value), tieText(stats.worst)),
+      stats.maxPeak ? kpi('Höchster Peak', money(stats.maxPeak.value), `Lauf ${int(stats.maxPeak.run)}`) : null,
+      stats.meanPeak !== null && stats.meanPeak !== undefined ? kpi('Ø Höchststand', money(stats.meanPeak), 'je Lauf, zwischendurch oder am Ende') : null,
       kpi('Pleite-Quote', pct(stats.bustRate), runsText(stats.endReasons.bust.count), stats.bustRate > 0 ? 'bad' : ''),
       kpi('Im Plus', pct(stats.profitRate), 'Ende über Startkapital'),
       kpi('Ø max. Drawdown', money(stats.meanMaxDrawdown), 'Rückgang vom Höchststand'),
       kpi('Größter Drawdown', money(stats.maxDrawdown.value), `Lauf ${int(stats.maxDrawdown.run)}`),
-      kpi('Ø Spins', int(stats.meanSpins), `max. ${int(stats.maxSpins)}`),
+      kpi('Ø Spins', int(stats.meanSpins), `max. ${int(stats.maxSpins)} (Lauf ${int(stats.maxSpinsRun)})`),
       kpi('Standardabw.', money(stats.stdDev), 'der Endkontostände'),
     ));
 
@@ -429,6 +436,8 @@ function renderResult(result) {
         h('span', { class: 'value' }, `${pct(r.share)} (${int(r.count)})`)));
     }
     box.append(bars);
+
+    if (result.runs.peaks && result.runs.drawdownRatios) renderPeakSection(box, result);
 
     box.append(h('h3', {}, `Verteilung der Endkontostände (${runsText(stats.count)})`));
     box.append(renderDistribution(stats, { startBankroll: config.startBankroll, total: stats.count }));
@@ -459,55 +468,137 @@ function logTable(game, spins) {
   return wrap;
 }
 
+const THRESHOLD_KEY = 'evalThresholds';
+
+/** Thin bar with two parts: share of large (coloured) and flat (grey) runs. */
+function splitBar(large, total, kind) {
+  const share = total > 0 ? (large / total) * 100 : 0;
+  return h('div', { class: 'split-bar', role: 'img', 'aria-label': `${pct(total ? large / total : 0)} groß` },
+    h('span', { class: `part ${kind}`, style: `width:${share.toFixed(2)}%` }),
+    h('span', { class: 'part flat', style: `width:${(100 - share).toFixed(2)}%` }));
+}
+
+/** Counts of large and flat peaks and drawdowns; thresholds can be changed without a new simulation. */
+function renderPeakSection(box, result) {
+  const { config, runs } = result;
+  const includeForced = config.forced.includeInStats;
+  const saved = storage.load(THRESHOLD_KEY, {}) || {};
+  const peakInput = h('input', { type: 'number', min: '0', step: 'any', value: String(saved.peak ?? 50), inputmode: 'decimal', 'aria-label': 'Großer Peak ab Prozent über Startkapital' });
+  const ddInput = h('input', { type: 'number', min: '0', max: '100', step: 'any', value: String(saved.drawdown ?? 50), inputmode: 'decimal', 'aria-label': 'Großer Drawdown ab Prozent vom Höchststand' });
+  const peakOut = h('div');
+  const ddOut = h('div');
+
+  const update = () => {
+    const peakPct = numberValue(peakInput);
+    const ddPct = numberValue(ddInput);
+    if (peakPct !== null && !Number.isNaN(peakPct) && peakPct >= 0) {
+      const c = countPeaks(runs, { startBankroll: config.startBankroll, percent: peakPct, includeForced });
+      peakOut.replaceChildren(
+        h('p', { class: 'count-line' }, h('strong', {}, int(c.large)), ` große (${pct(c.total ? c.large / c.total : 0)}) · `, h('strong', {}, int(c.flat)), ' flache'),
+        splitBar(c.large, c.total, 'profit'),
+        h('p', { class: 'hint' }, `Groß = Höchststand von mindestens ${money(c.limit)}.`));
+    } else {
+      peakOut.replaceChildren(h('p', { class: 'field-error' }, 'Bitte eine Zahl ab 0 eingeben.'));
+    }
+    if (ddPct !== null && !Number.isNaN(ddPct) && ddPct >= 0 && ddPct <= 100) {
+      const c = countDrawdowns(runs, { percent: ddPct, includeForced });
+      ddOut.replaceChildren(
+        h('p', { class: 'count-line' }, h('strong', {}, int(c.large)), ` große (${pct(c.total ? c.large / c.total : 0)}) · `, h('strong', {}, int(c.flat)), ' flache'),
+        splitBar(c.large, c.total, 'loss'),
+        h('p', { class: 'hint' }, `Groß = Kontostand fiel irgendwann um mindestens ${String(ddPct).replace('.', ',')} % unter einen vorherigen Höchststand. Pleite = 100 %.`));
+    } else {
+      ddOut.replaceChildren(h('p', { class: 'field-error' }, 'Bitte eine Zahl von 0 bis 100 eingeben.'));
+    }
+    storage.save(THRESHOLD_KEY, { peak: numberValue(peakInput), drawdown: numberValue(ddInput) });
+  };
+  peakInput.addEventListener('input', update);
+  ddInput.addEventListener('input', update);
+
+  box.append(
+    h('h3', {}, 'Peaks und Drawdowns'),
+    h('p', { class: 'hint' }, 'Peak = höchster Kontostand eines Laufs, zwischendurch oder am Ende. Drawdown = größter Rückgang von einem vorherigen Höchststand, hier in % dieses Höchststands. Gezählt wird je Lauf; die Schwellen lassen sich jederzeit ändern.'),
+    h('div', { class: 'threshold-grid' },
+      h('div', { class: 'threshold-card' },
+        h('label', { class: 'threshold-label' }, 'Großer Peak ab', peakInput, '% über Startkapital'),
+        peakOut),
+      h('div', { class: 'threshold-card' },
+        h('label', { class: 'threshold-label' }, 'Großer Drawdown ab', ddInput, '% vom Höchststand'),
+        ddOut)),
+  );
+  update();
+}
+
 let replayWorker = null;
 let replayToken = 0;
 
-/** Chart and spin table of one run. Runs without a stored log are played again in a worker. */
+/** Text of a run's value in a ranking, e.g. "Peak 4.160". */
+function rankValue(runs, order, i) {
+  switch (order) {
+    case 'peak': return `Peak ${money(runs.peaks[i])}`;
+    case 'final':
+    case 'finalLow': return `Ende ${money(runs.finals[i])}`;
+    case 'drawdown': return `Drawdown ${money(runs.drawdowns[i])}`;
+    case 'drawdownPct': return `Drawdown ${pct(runs.drawdownRatios[i])}`;
+    case 'spins': return `${int(runs.spins[i])} Spins`;
+    default: return '';
+  }
+}
+
+/**
+ * Chart and spin table of one run. Runs can be browsed by run number or by a ranking
+ * (highest peak, final bankroll, drawdown, spins). Runs without a stored log are played again in a worker.
+ */
 function renderRunSection(box, result) {
-  const { stats, config } = result;
+  const { config, runs } = result;
+  const includeForced = config.forced.includeInStats;
   const game = createRoulette({ variant: config.variant, rule: config.rule });
-  const runInput = h('input', { type: 'number', min: '1', max: String(config.runs), step: '1', value: '1', inputmode: 'numeric', 'aria-label': 'Laufnummer' });
-  let currentRun = 1;
+  const orders = Object.entries(RANKINGS).filter(([, d]) => !d.key || runs[d.key]);
+  const savedOrder = storage.load('runOrder', 'run');
+  let order = orders.some(([k]) => k === savedOrder) ? savedOrder : 'run';
+  let ranking = [];
+  let position = 0;
+
+  const orderSelect = h('select', { 'aria-label': 'Reihenfolge der Läufe' },
+    orders.map(([k, d]) => h('option', { value: k, selected: k === order }, d.label)));
+  const posInput = h('input', { type: 'number', min: '1', step: '1', value: '1', inputmode: 'numeric', 'aria-label': 'Laufnummer' });
+  const posLabel = h('span', { class: 'pager-label' }, 'Lauf');
+  const posTotal = h('span', {});
   const pageButton = (label, text, target) => h('button', {
-    type: 'button', class: 'btn small pager-btn', 'aria-label': label, title: label, onclick: () => show(target()),
+    type: 'button', class: 'btn small pager-btn', 'aria-label': label, title: label, onclick: () => go(target()),
   }, text);
-  const firstButton = pageButton('Erster Lauf', '«', () => 1);
-  const prevButton = pageButton('Vorheriger Lauf', '‹', () => currentRun - 1);
-  const nextButton = pageButton('Nächster Lauf', '›', () => currentRun + 1);
-  const lastButton = pageButton('Letzter Lauf', '»', () => config.runs);
+  const firstButton = pageButton('Erster', '«', () => 0);
+  const prevButton = pageButton('Vorheriger', '‹', () => position - 1);
+  const nextButton = pageButton('Nächster', '›', () => position + 1);
+  const lastButton = pageButton('Letzter', '»', () => ranking.length - 1);
+  const topCount = h('input', { type: 'number', min: '1', max: '100', step: '1', value: String(storage.load('runTopCount', 10) || 10), inputmode: 'numeric', 'aria-label': 'Anzahl in der Liste' });
+  const topBox = h('div', { class: 'top-list' });
+  const rankInfo = h('p', { class: 'meta-line rank-info' });
   const info = h('div');
   const chart = createBankrollChart({ startBankroll: config.startBankroll });
   const tableBox = h('div');
 
+  /** Shows run `run` (1-based) in chart and table. */
   const show = (run) => {
-    if (!Number.isInteger(run) || run < 1 || run > config.runs) {
-      info.replaceChildren(h('p', { class: 'field-error' }, `Bitte eine Laufnummer von 1 bis ${int(config.runs)} eingeben.`));
-      return;
-    }
-    runInput.value = String(run);
-    currentRun = run;
-    firstButton.disabled = run === 1;
-    prevButton.disabled = run === 1;
-    nextButton.disabled = run === config.runs;
-    lastButton.disabled = run === config.runs;
     const token = ++replayToken;
     const i = run - 1;
     const meta = [
-      `Lauf ${int(run)}`, `Seed ${result.runs.seeds[i]}`, `Ende: ${REASON_LABELS[END_REASONS[result.runs.reasons[i]]]}`,
-      `${int(result.runs.spins[i])} Spins`, `Endkontostand ${money(result.runs.finals[i])}`, `max. Drawdown ${money(result.runs.drawdowns[i])}`,
-    ].join(' · ');
-    const forcedNote = result.runs.forcedSpins[i] > 0 ? h('span', { class: 'badge danger' }, 'Debug') : null;
+      `Lauf ${int(run)}`, `Seed ${runs.seeds[i]}`, `Ende: ${REASON_LABELS[END_REASONS[runs.reasons[i]]]}`,
+      `${int(runs.spins[i])} Spins`, `Endkontostand ${money(runs.finals[i])}`,
+      runs.peaks ? `Peak ${money(runs.peaks[i])}` : null,
+      `max. Drawdown ${money(runs.drawdowns[i])}${runs.drawdownRatios ? ` (${pct(runs.drawdownRatios[i])})` : ''}`,
+    ].filter(Boolean).join(' · ');
+    const forcedNote = runs.forcedSpins[i] > 0 ? h('span', { class: 'badge danger' }, 'Debug') : null;
 
     const draw = (bankroll, numbers, forced, spins, note) => {
       if (token !== replayToken) return;
       info.replaceChildren(...[h('p', { class: 'meta-line' }, meta, ' ', forcedNote), note ? h('p', { class: 'hint' }, note) : null].filter(Boolean));
       chart.update(bankroll, { numbers, forced });
       tableBox.replaceChildren(...[h('h4', {}, 'Spins'), logTable(game, spins),
-        spins.length > LOG_PREVIEW_SPINS ? h('p', { class: 'hint' }, `Erste ${LOG_PREVIEW_SPINS} von ${int(result.runs.spins[i])} Spins.`) : null].filter(Boolean));
+        spins.length > LOG_PREVIEW_SPINS ? h('p', { class: 'hint' }, `Erste ${LOG_PREVIEW_SPINS} von ${int(runs.spins[i])} Spins.`) : null].filter(Boolean));
     };
 
     const log = result.logs.find((l) => l.run === run);
-    if (log && log.spins.length === result.runs.spins[i]) {
+    if (log && log.spins.length === runs.spins[i]) {
       const bankroll = Float64Array.from([config.startBankroll, ...log.spins.map((s) => s.bankroll)]);
       draw(bankroll, log.spins.map((s) => numberIndex(s.number)), log.spins.map((s) => (s.forced ? 1 : 0)), log.spins, null);
       return;
@@ -536,35 +627,90 @@ function renderRunSection(box, result) {
     replayWorker.postMessage({ type: 'replay', code: result.code, config, run });
   };
 
-  const quick = stats.count > 0
-    ? [['Bester', stats.best.run], ['Schlechtester', stats.worst.run], ['Größter Drawdown', stats.maxDrawdown.run]]
-    : [];
+  const renderTop = () => {
+    if (order === 'run') {
+      topBox.replaceChildren();
+      return;
+    }
+    const n = Math.max(1, Math.min(100, Math.floor(numberValue(topCount) || 10)));
+    storage.save('runTopCount', n);
+    topBox.replaceChildren(
+      h('div', { class: 'top-head' }, h('span', {}, 'Top'), topCount, h('span', { class: 'hint' }, `nach ${RANKINGS[order].label}`)),
+      h('ol', { class: 'top-items' }, ranking.slice(0, n).map((i, rank) => h('li', {},
+        h('button', {
+          type: 'button', class: 'top-item', 'aria-current': String(rank === position), onclick: () => go(rank),
+        }, h('span', { class: 'top-rank' }, `${rank + 1}.`), h('span', {}, `Lauf ${int(i + 1)}`), h('span', { class: 'top-value' }, rankValue(runs, order, i)))))));
+  };
+
+  /** Moves to position `pos` (0-based) in the current order. */
+  const go = (pos) => {
+    if (ranking.length === 0) {
+      rankInfo.textContent = 'Keine Läufe in der Auswertung (alle enthalten vorgegebene Ergebnisse).';
+      return;
+    }
+    if (!Number.isInteger(pos) || pos < 0 || pos >= ranking.length) {
+      rankInfo.textContent = `Bitte eine Zahl von 1 bis ${int(ranking.length)} eingeben.`;
+      return;
+    }
+    position = pos;
+    posInput.value = String(pos + 1);
+    firstButton.disabled = pos === 0;
+    prevButton.disabled = pos === 0;
+    nextButton.disabled = pos === ranking.length - 1;
+    lastButton.disabled = pos === ranking.length - 1;
+    const i = ranking[pos];
+    rankInfo.textContent = order === 'run' ? '' : `Platz ${int(pos + 1)} von ${int(ranking.length)} nach ${RANKINGS[order].label}: Lauf ${int(i + 1)}, ${rankValue(runs, order, i)}`;
+    for (const item of topBox.querySelectorAll('.top-item')) item.setAttribute('aria-current', 'false');
+    const current = topBox.querySelectorAll('.top-item')[pos];
+    if (current) current.setAttribute('aria-current', 'true');
+    show(i + 1);
+  };
+
+  const setOrder = (next) => {
+    order = next;
+    storage.save('runOrder', order);
+    ranking = rankRuns(runs, order, { includeForced });
+    posLabel.textContent = order === 'run' ? 'Lauf' : 'Platz';
+    posInput.setAttribute('aria-label', order === 'run' ? 'Laufnummer' : 'Platz in der Rangliste');
+    posInput.max = String(Math.max(1, ranking.length));
+    posTotal.textContent = `von ${int(ranking.length)}`;
+    firstButton.title = order === 'run' ? 'Erster Lauf' : 'Platz 1';
+    renderTop();
+    go(0);
+  };
+
   const pager = h('nav', { class: 'run-pager', 'aria-label': 'Läufe durchblättern' },
     firstButton, prevButton,
-    h('label', { class: 'pager-input' }, h('span', { class: 'pager-label' }, 'Lauf'), runInput, h('span', {}, `von ${int(config.runs)}`)),
+    h('label', { class: 'pager-input' }, posLabel, posInput, posTotal),
     nextButton, lastButton);
   box.append(
     h('h3', {}, 'Einzellauf'),
-    h('p', { class: 'hint' }, 'Kontostand über die Spins eines Laufs. Mit ‹ und › zum vorherigen oder nächsten Lauf blättern, oder eine Laufnummer eingeben. Läufe ohne gespeicherten Verlauf werden mit ihrem Seed im Hintergrund exakt nachgespielt.'),
+    h('p', { class: 'hint' }, 'Kontostand über die Spins eines Laufs. Die Reihenfolge bestimmt, wie ‹ und › blättern: nach Laufnummer oder als Rangliste (z. B. höchster Peak zuerst). Läufe ohne gespeicherten Verlauf werden mit ihrem Seed im Hintergrund exakt nachgespielt.'),
+    h('div', { class: 'run-order' }, h('label', {}, 'Reihenfolge', orderSelect)),
     pager,
-    quick.length ? h('div', { class: 'run-quick' }, h('span', { class: 'hint' }, 'Springen zu:'),
-      quick.map(([label, run]) => h('button', { type: 'button', class: 'btn small', onclick: () => show(run) }, `${label} (${int(run)})`))) : null,
+    rankInfo,
+    topBox,
     info, chart.el, tableBox,
   );
-  runInput.addEventListener('keydown', (e) => {
+  orderSelect.addEventListener('change', () => setOrder(orderSelect.value));
+  topCount.addEventListener('change', () => {
+    renderTop();
+    go(position);
+  });
+  posInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      show(Number(runInput.value));
+      go(Number(posInput.value) - 1);
     }
   });
-  runInput.addEventListener('change', () => show(Number(runInput.value)));
-  // Arrow keys page through the runs while the pager has focus (not inside the number field).
+  posInput.addEventListener('change', () => go(Number(posInput.value) - 1));
+  // Arrow keys page while the pager has focus (not inside the number field).
   pager.addEventListener('keydown', (e) => {
-    if (e.target === runInput) return;
-    if (e.key === 'ArrowLeft' && currentRun > 1) show(currentRun - 1);
-    if (e.key === 'ArrowRight' && currentRun < config.runs) show(currentRun + 1);
+    if (e.target === posInput) return;
+    if (e.key === 'ArrowLeft' && position > 0) go(position - 1);
+    if (e.key === 'ArrowRight' && position < ranking.length - 1) go(position + 1);
   });
-  show(1);
+  setOrder(order);
 }
 
 function exportHistory() {

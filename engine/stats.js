@@ -103,7 +103,11 @@ export function summarize(runs, { startBankroll, includeForced = false, bins } =
   let ddMaxRun = included[0];
   let spinSum = 0;
   let spinMax = 0;
+  let spinMaxRun = included[0];
   let inProfit = 0;
+  const peaks = runs.peaks ?? null;
+  let peakSum = 0;
+  let peakMax = included[0];
   for (let k = 0; k < count; k++) {
     const i = included[k];
     const f = runs.finals[i];
@@ -119,9 +123,22 @@ export function summarize(runs, { startBankroll, includeForced = false, bins } =
       ddMaxRun = i;
     }
     spinSum += runs.spins[i];
-    if (runs.spins[i] > spinMax) spinMax = runs.spins[i];
+    if (runs.spins[i] > spinMax) {
+      spinMax = runs.spins[i];
+      spinMaxRun = i;
+    }
+    if (peaks) {
+      peakSum += peaks[i];
+      if (peaks[i] > peaks[peakMax]) peakMax = i;
+    }
     if (f > startBankroll) inProfit += 1;
     reasonCounts[REASONS[runs.reasons[i]]] += 1;
+  }
+  let bestTies = 0;
+  let worstTies = 0;
+  for (const i of included) {
+    if (runs.finals[i] === runs.finals[best]) bestTies += 1;
+    if (runs.finals[i] === runs.finals[worst]) worstTies += 1;
   }
   const mean = sum / count;
   const variance = Math.max(0, sumSq / count - mean * mean);
@@ -137,8 +154,10 @@ export function summarize(runs, { startBankroll, includeForced = false, bins } =
     mean: round2(mean),
     median: round2(median(sorted)),
     stdDev: round2(Math.sqrt(variance)),
-    best: { run: best + 1, value: runs.finals[best] },
-    worst: { run: worst + 1, value: runs.finals[worst] },
+    best: { run: best + 1, value: runs.finals[best], ties: bestTies },
+    worst: { run: worst + 1, value: runs.finals[worst], ties: worstTies },
+    meanPeak: peaks ? round2(peakSum / count) : null,
+    maxPeak: peaks ? { run: peakMax + 1, value: peaks[peakMax] } : null,
     meanProfit: round2(mean - startBankroll),
     profitRate: inProfit / count,
     bustRate: reasonCounts.bust / count,
@@ -146,9 +165,69 @@ export function summarize(runs, { startBankroll, includeForced = false, bins } =
     maxDrawdown: { run: ddMaxRun + 1, value: ddMax },
     meanSpins: spinSum / count,
     maxSpins: spinMax,
+    maxSpinsRun: spinMaxRun + 1,
     safetyRuns: reasonCounts.safety,
     endReasons: Object.fromEntries(REASONS.map((r) => [r, { count: reasonCounts[r], share: reasonCounts[r] / count }])),
     histogram: histogram(finals, { bins }),
     outcomes: outcomes(finals),
   };
+}
+
+/** Orders for browsing runs. `desc` = largest value first. */
+export const RANKINGS = Object.freeze({
+  run: { label: 'Laufnummer', key: null },
+  peak: { label: 'Höchster Peak', key: 'peaks', desc: true },
+  final: { label: 'Höchster Endstand', key: 'finals', desc: true },
+  finalLow: { label: 'Niedrigster Endstand', key: 'finals', desc: false },
+  drawdown: { label: 'Größter Drawdown (€)', key: 'drawdowns', desc: true },
+  drawdownPct: { label: 'Größter Drawdown (%)', key: 'drawdownRatios', desc: true },
+  spins: { label: 'Meiste Spins', key: 'spins', desc: true },
+});
+
+/** Indices of the runs counted in the evaluation (forced runs only if includeForced). */
+export function includedRuns(runs, includeForced = false) {
+  const list = [];
+  for (let i = 0; i < runs.finals.length; i++) {
+    if (includeForced || runs.forcedSpins[i] === 0) list.push(i);
+  }
+  return list;
+}
+
+/**
+ * Run indices (0-based) in the order of a ranking. Ties keep the run order.
+ * The order "run" contains all runs, the others only the included ones.
+ */
+export function rankRuns(runs, order, { includeForced = false } = {}) {
+  const def = RANKINGS[order];
+  if (!def) throw new Error(`Unbekannte Sortierung: ${order}`);
+  if (!def.key) return Array.from({ length: runs.finals.length }, (_, i) => i);
+  const values = runs[def.key];
+  if (!values) return [];
+  const list = includedRuns(runs, includeForced);
+  const sign = def.desc ? -1 : 1;
+  return list.sort((a, b) => (values[a] === values[b] ? a - b : sign * (values[a] - values[b])));
+}
+
+/**
+ * Peaks: runs whose highest bankroll was at least `percent` % above the start bankroll ("large"),
+ * the others are "flat".
+ */
+export function countPeaks(runs, { startBankroll, percent, includeForced = false }) {
+  const list = includedRuns(runs, includeForced);
+  const limit = startBankroll * (1 + percent / 100);
+  let large = 0;
+  for (const i of list) if (runs.peaks[i] >= limit - 1e-9) large += 1;
+  return { large, flat: list.length - large, total: list.length, limit: round2(limit) };
+}
+
+/**
+ * Drawdowns: runs whose bankroll fell at least `percent` % below a previous peak ("large"),
+ * the others are "flat".
+ */
+export function countDrawdowns(runs, { percent, includeForced = false }) {
+  const list = includedRuns(runs, includeForced);
+  const limit = percent / 100;
+  let large = 0;
+  for (const i of list) if (runs.drawdownRatios[i] >= limit - 1e-9) large += 1;
+  return { large, flat: list.length - large, total: list.length };
 }

@@ -54,7 +54,8 @@ self.onmessage = (event) => {
       });
       const r = result.runs;
       self.postMessage({ type: 'done', result }, [
-        r.seeds.buffer, r.finals.buffer, r.spins.buffer, r.drawdowns.buffer, r.reasons.buffer, r.forcedSpins.buffer,
+        r.seeds.buffer, r.finals.buffer, r.spins.buffer, r.drawdowns.buffer, r.drawdownRatios.buffer, r.peaks.buffer,
+        r.reasons.buffer, r.forcedSpins.buffer,
       ]);
     } catch (err) {
       self.postMessage({ type: 'error', error: serializeError(err) });

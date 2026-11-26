@@ -244,6 +244,7 @@ export function runOne({ cfg, strategy, run = 1, seed, forcedValues = [], record
     spinsPlayed: session.spin,
     finalBankroll: session.bankroll,
     maxDrawdown: session.maxDrawdown,
+    maxDrawdownRatio: session.maxDrawdownRatio,
     peak: session.peak,
     endReason,
     forcedSpins: session.forcedSpins,
@@ -291,6 +292,8 @@ export function runSimulation(config, strategy, { onProgress, progressInterval =
   const finals = new Float64Array(n);
   const spins = new Float64Array(n);
   const drawdowns = new Float64Array(n);
+  const drawdownRatios = new Float64Array(n);
+  const peaks = new Float64Array(n);
   const reasons = new Uint8Array(n);
   const forcedSpins = new Uint32Array(n);
   const logs = [];
@@ -330,6 +333,8 @@ export function runSimulation(config, strategy, { onProgress, progressInterval =
     finals[i] = result.finalBankroll;
     spins[i] = result.spinsPlayed;
     drawdowns[i] = result.maxDrawdown;
+    drawdownRatios[i] = result.maxDrawdownRatio;
+    peaks[i] = result.peak;
     reasons[i] = END_REASONS.indexOf(result.endReason);
     forcedSpins[i] = result.forcedSpins;
     totalSpins += result.spinsPlayed;
@@ -343,7 +348,7 @@ export function runSimulation(config, strategy, { onProgress, progressInterval =
     report(run);
   }
 
-  const runs = { seeds, finals, spins, drawdowns, reasons, forcedSpins };
+  const runs = { seeds, finals, spins, drawdowns, drawdownRatios, peaks, reasons, forcedSpins };
   return {
     config: cfg,
     strategy: strategyMeta,

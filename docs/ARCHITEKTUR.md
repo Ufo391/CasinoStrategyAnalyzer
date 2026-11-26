@@ -22,7 +22,7 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 | `engine/forced.js` | Debug: Warteschlange festgelegter Ergebnisse, Eingabe-Parser |
 | `engine/session.js` | Tisch-Session: Kontostand, Tischlimit, Prüfung der Wetten, Abrechnung eines Spins, Drawdown |
 | `engine/simulator.js` | Lauf-Schleife, Ende-Bedingungen, Kontext `ctx` für Strategien, Aufzeichnung |
-| `engine/stats.js` | Auswertung: Mittelwert, Median, Pleite-Quote, Drawdown, Ende-Gründe, Histogramm |
+| `engine/stats.js` | Auswertung: Mittelwert, Median, Pleite-Quote, Peak, Drawdown, Ende-Gründe, Histogramm, Ranglisten, Zählung großer/flacher Peaks und Drawdowns |
 | `engine/strategy-loader.js` | Lädt Strategie-Code, prüft Pflichtfelder, Zeilennummern bei Fehlern, Datei-Upload/-Download |
 | `strategies/` | Mitgelieferte Strategien, Vorlage für eigene (`index.js` listet sie) |
 | `simulation.worker.js` | Führt Prüfungen und Simulationen im Hintergrund aus |
@@ -80,6 +80,8 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 | `manualSession` | laufende manuelle Session (Eingaben je Spin) |
 | `manualChip` | gewählter Jetonwert |
 | `manualChips` | alle Jetons (Wert, Farbe, Standard oder eigener, aktiv) |
+| `evalThresholds` | Schwellen für große Peaks und Drawdowns |
+| `runOrder`, `runTopCount` | gewählte Reihenfolge und Länge der Top-Liste im Einzellauf |
 | `settings` | Einstellungen: Sounds, YouTube-Link, Lautstärke, Video anzeigen |
 
 Hochgeladene Dateien werden im Browser gelesen (`File.text()`) und nur dort gespeichert. Die Seite hat keinen Server, an den etwas geschickt wird; GitHub Pages liefert nur die statischen Dateien aus. Alle Seiten unter `ufo391.github.io` teilen sich denselben Ursprung und damit denselben localStorage, deshalb beginnen alle Schlüssel mit `casino-sim:`.

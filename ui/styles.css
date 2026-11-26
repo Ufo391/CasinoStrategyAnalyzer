@@ -308,6 +308,38 @@ details.card.debug-box { padding-left: 14px; }
 .pager-input span { color: var(--muted); font-weight: 500; }
 .pager-input .pager-label { color: var(--text); font-weight: 600; }
 .run-quick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.run-order { margin: 4px 0; }
+.run-order label { flex-direction: row; align-items: center; gap: 8px; font-weight: 600; }
+.run-order select { width: auto; min-width: 200px; }
+.rank-info { margin: 0 0 6px; }
+.rank-info:empty { display: none; }
+.top-list { margin-bottom: 8px; }
+.top-list:empty { display: none; }
+.top-head { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 4px; }
+.top-head input { width: 64px; padding: 4px 6px; }
+.top-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); max-height: 220px; overflow: auto; }
+.top-item {
+  width: 100%; display: grid; grid-template-columns: 34px 1fr auto; gap: 6px; align-items: center; text-align: left;
+  font: inherit; font-size: 0.85rem; background: var(--surface-2); border: 1px solid transparent; border-radius: 8px;
+  padding: 4px 8px; cursor: pointer; color: var(--text); font-variant-numeric: tabular-nums;
+}
+.top-item:hover { border-color: var(--border); }
+.top-item[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.top-rank { color: var(--muted); }
+.top-value { font-weight: 600; }
+.threshold-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-bottom: 16px; }
+.threshold-card { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+.threshold-label { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 600; }
+.threshold-label input { width: 80px; padding: 4px 6px; }
+.count-line { margin: 8px 0 6px; font-variant-numeric: tabular-nums; }
+.count-line strong { font-size: 1.15rem; }
+.split-bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; gap: 2px; background: var(--surface); margin-bottom: 6px; }
+.split-bar .part { display: block; height: 100%; }
+.split-bar .part:first-child { border-radius: 999px 0 0 999px; }
+.split-bar .part:last-child { border-radius: 0 999px 999px 0; }
+.split-bar .part.profit { background: var(--chart-profit); }
+.split-bar .part.loss { background: var(--chart-loss); }
+.split-bar .part.flat { background: var(--chart-even); opacity: 0.45; }
 .table-scroll { overflow-x: auto; max-height: 420px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-top: 8px; }
 table.data { border-collapse: collapse; width: 100%; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 table.data th, table.data td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }

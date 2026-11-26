@@ -2,7 +2,7 @@ import { test, assert } from './harness.js';
 import { runSimulation, runOne, replayRun, normalizeConfig, checkEnd, runSummaries, END_REASONS, HISTORY_LIMIT } from '../engine/simulator.js';
 import { deriveSeed } from '../engine/rng.js';
 import { StrategyError } from '../engine/strategy-loader.js';
-import { summarize, histogram, median, outcomes, niceStep } from '../engine/stats.js';
+import { summarize, histogram, median, outcomes, niceStep, rankRuns, countPeaks, countDrawdowns, RANKINGS } from '../engine/stats.js';
 
 const flatRed = (amount = 10) => ({
   name: 'Flat Rot',
@@ -274,8 +274,8 @@ test('auswertung: Kennzahlen', () => {
   assert.equal(s.count, 5);
   assert.equal(s.mean, 120);
   assert.equal(s.median, 100);
-  assert.deepEqual(s.best, { run: 5, value: 300 });
-  assert.deepEqual(s.worst, { run: 1, value: 0 });
+  assert.deepEqual(s.best, { run: 5, value: 300, ties: 1 });
+  assert.deepEqual(s.worst, { run: 1, value: 0, ties: 1 });
   assert.equal(s.bustRate, 0.2);
   assert.equal(s.profitRate, 0.4);
   assert.equal(s.meanMaxDrawdown, 39);
@@ -365,4 +365,53 @@ test('einzellauf: Verlauf des Kontostands und Nachspielen eines Laufs', () => {
   assert.equal(capped.trace.bankroll.length, 11);
   assert.equal(capped.trace.truncated, true);
   assert.throws(() => replayRun(cfg, flatRed(10), 21), /Lauf 21/);
+});
+
+test('auswertung: Peak und prozentualer Drawdown je Lauf', () => {
+  // +10, +10, -10, -10, -10, -10 → Peak 120, Tief 80: Drawdown 40 = 1/3 vom Peak
+  const r = runSimulation({ runs: 2, startBankroll: 100, end: { spins: 6 }, forced: { values: [1, 1, 2, 2, 2, 2], scope: 'all' } }, flatRed(10));
+  assert.equal(r.runs.peaks[0], 120);
+  assert.equal(r.runs.drawdowns[0], 40);
+  assert.close(r.runs.drawdownRatios[0], 40 / 120);
+  // Pleite: 100 % Rückgang
+  const bust = runSimulation({ runs: 1, startBankroll: 30, end: { spins: 10 }, forced: { values: [2, 2, 2], includeInStats: true } }, flatRed(10));
+  assert.equal(bust.runs.peaks[0], 30);
+  assert.equal(bust.runs.drawdownRatios[0], 1);
+  const s = summarize(r.runs, { startBankroll: 100, includeForced: true });
+  assert.deepEqual(s.maxPeak, { run: 1, value: 120 });
+  assert.equal(s.meanPeak, 120);
+});
+
+test('auswertung: Ranglisten und Zählung großer und flacher Peaks und Drawdowns', () => {
+  const runs = {
+    finals: Float64Array.from([0, 150, 0, 300, 90]),
+    peaks: Float64Array.from([180, 160, 100, 320, 250]),
+    drawdowns: Float64Array.from([180, 40, 100, 50, 160]),
+    drawdownRatios: Float64Array.from([1, 0.25, 1, 50 / 320, 0.64]),
+    spins: Float64Array.from([40, 200, 10, 200, 90]),
+    reasons: Uint8Array.from([0, 2, 0, 2, 2]),
+    forcedSpins: Uint32Array.from([0, 0, 0, 0, 3]),
+  };
+  const ranked = (order, opts) => rankRuns(runs, order, opts).map((i) => i + 1);
+  assert.deepEqual(ranked('run'), [1, 2, 3, 4, 5], 'Laufnummer: alle Läufe');
+  assert.deepEqual(ranked('peak'), [4, 1, 2, 3], 'Debug-Lauf 5 fehlt');
+  assert.deepEqual(ranked('peak', { includeForced: true }), [4, 5, 1, 2, 3]);
+  assert.deepEqual(ranked('final'), [4, 2, 1, 3], 'Gleichstand: kleinere Laufnummer zuerst');
+  assert.deepEqual(ranked('finalLow'), [1, 3, 2, 4]);
+  assert.deepEqual(ranked('drawdown'), [1, 3, 4, 2]);
+  assert.deepEqual(ranked('drawdownPct'), [1, 3, 2, 4]);
+  assert.deepEqual(ranked('spins'), [2, 4, 1, 3]);
+  assert.throws(() => rankRuns(runs, 'gibtsnicht'), /Sortierung/);
+  assert.ok(Object.keys(RANKINGS).includes('peak'));
+  // Peaks: groß ab 50 % über 100 → ab 150
+  assert.deepEqual(countPeaks(runs, { startBankroll: 100, percent: 50 }), { large: 3, flat: 1, total: 4, limit: 150 });
+  assert.deepEqual(countPeaks(runs, { startBankroll: 100, percent: 0 }), { large: 4, flat: 0, total: 4, limit: 100 });
+  assert.equal(countPeaks(runs, { startBankroll: 100, percent: 50, includeForced: true }).large, 4);
+  // Drawdowns: groß ab 50 % vom Höchststand
+  assert.deepEqual(countDrawdowns(runs, { percent: 50 }), { large: 2, flat: 2, total: 4 });
+  assert.deepEqual(countDrawdowns(runs, { percent: 25 }), { large: 3, flat: 1, total: 4 });
+  const s = summarize(runs, { startBankroll: 100 });
+  assert.deepEqual(s.worst, { run: 1, value: 0, ties: 2 }, 'zwei Läufe enden bei 0');
+  assert.equal(s.maxSpinsRun, 2);
+  assert.deepEqual(s.maxPeak, { run: 4, value: 320 });
 });

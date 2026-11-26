@@ -284,7 +284,9 @@ test('trinity: Platzierung zufällig, fest vorgebbar und reproduzierbar', async 
   assert.deepEqual(types('zufall'), random, 'gleicher Seed, gleiche Platzierung');
   assert.notEqual(types('zufall', 4).join(), random.join(), 'anderer Seed, andere Platzierung');
   assert.deepEqual(c.meta.paramOptions.placement, ['zufall', 'dutzend', 'kolonne', 'verteilt']);
-  assert.equal(c.meta.paramLabels.cautiousBelowPercent, 'Vorsichtig unter % des Startkapitals');
+  assert.equal(c.meta.paramLabels.cautiousBelowPercent, 'Vorsichtig unter % (Startkapital bzw. Stufenschritt)');
+  assert.equal(c.meta.paramLabels.tierStep, 'Stufenschritt in € (0 = aus)');
+  assert.equal(c.meta.params.tierStep, 0, 'Stufen sind standardmäßig aus');
 });
 
 test('loader: paramLabels und paramOptions werden geprüft', () => {
@@ -295,4 +297,58 @@ test('loader: paramLabels und paramOptions werden geprüft', () => {
   assert.throws(() => compileStrategy('export default { name: "x", paramLabels: { a: 1 }, nextBets() {} }'), /paramLabels/);
   assert.throws(() => compileStrategy('export default { name: "x", paramOptions: { a: "r" }, nextBets() {} }'), /paramOptions/);
   assert.throws(() => compileStrategy('export default { name: "x", paramOptions: { a: [] }, nextBets() {} }'), /paramOptions/);
+});
+
+/**
+ * Spielt Trinity zyklusweise ohne Engine: vor jedem Zyklus wird der Kontostand gesetzt,
+ * dann zwei Verluste und ein Gewinn. Der dritte Einsatz zeigt die Spielweise (B = vorsichtig, 3B = aggressiv).
+ */
+function trinityModes(compiled, params, bankrolls, startBankroll = 1000) {
+  const s = compiled.factory();
+  const ctx = {
+    startBankroll, bankroll: startBankroll, available: startBankroll, seed: 1, spin: 1, rejected: [], state: {},
+    limits: { min: 1, max: 1e9 }, params: { baseBet: 10, placement: 'dutzend', ...params },
+  };
+  s.init(ctx);
+  return bankrolls.map((b) => {
+    const stakes = [];
+    for (let k = 0; k < 3; k++) {
+      ctx.bankroll = b;
+      ctx.available = b;
+      const stake = s.nextBets(ctx).reduce((a, bet) => a + bet.amount, 0);
+      stakes.push(stake);
+      s.onResult(ctx, { payout: k < 2 ? -stake : 2 * stake, bets: [] });
+    }
+    return `${b}:${stakes[2] === 10 ? 'V' : 'A'}${ctx.state.tier}`;
+  });
+}
+
+test('trinity: Stufen – Beispiel Start 1.000, 50 %, Stufenschritt 5.000', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'trinity.js');
+  const seq = [1000, 600, 499, 800, 999, 1000, 6000, 3600, 3499, 4000, 5999, 6000, 3400, 2000, 1000, 600, 450, 11000, 8500, 8499, 6000, 3400, 1001, 1000];
+  // A = aggressiv, V = vorsichtig, Zahl = Stufe
+  assert.deepEqual(trinityModes(c, { cautiousBelowPercent: 50, tierStep: 5000 }, seq), [
+    '1000:A0', '600:A0', '499:V0', '800:V0', '999:V0', '1000:A0', // Stufe 0: vorsichtig unter 500, bis wieder 1.000
+    '6000:A1', '3600:A1', '3499:V1', '4000:V1', '5999:V1', '6000:A1', // Stufe 1: vorsichtig unter 3.500, bis wieder 6.000
+    '3400:V1', '2000:V1', '1000:A0', '600:A0', '450:V0', // auf 1.000 gefallen: Stufe 0, aggressiv bis unter 500
+    '11000:A2', '8500:A2', '8499:V2', '6000:A1', '3400:V1', '1001:V1', '1000:A0', // Stufe 2: vorsichtig unter 8.500
+  ]);
+});
+
+test('trinity: Stufen – Schwelle = Stufenbeginn − % des Stufenschritts (30 %)', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'trinity.js');
+  const s = c.factory();
+  const st = { tier: 0, cautious: false };
+  const mode = (b) => `${s.decideMode(st, b, 1000, 30, 5000) === 'cautious' ? 'V' : 'A'}${st.tier}`;
+  // Stufe 0: unter 30 % von 1.000 = 300; Stufe 1: unter 6.000 − 1.500 = 4.500
+  assert.deepEqual([300, 299, 1000, 6000, 4500, 4499, 5999, 6000].map(mode), ['A0', 'V0', 'A0', 'A1', 'A1', 'V1', 'V1', 'A1']);
+  // mehrere Stufen auf einmal
+  assert.deepEqual([21000, 1000].map(mode), ['A4', 'A0']);
+});
+
+test('trinity: Stufenschritt 0 – bisherige Regel ohne Halten', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'trinity.js');
+  assert.deepEqual(trinityModes(c, { cautiousBelowPercent: 50, tierStep: 0 }, [1000, 499, 500, 800, 6000, 3000]),
+    ['1000:A0', '499:V0', '500:A0', '800:A0', '6000:A0', '3000:A0']);
+  assert.deepEqual(trinityModes(c, { cautiousBelowPercent: 100 }, [999, 1000]), ['999:V0', '1000:A0']);
 });

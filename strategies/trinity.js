@@ -9,8 +9,20 @@
 //   vorsichtig (Kontostand bei Zyklusbeginn < Schwelle): B, B, B, 3B, 3B, 9B, 9B …
 //              → ein Gewinn bringt über den ganzen Zyklus mindestens ±0
 //
-// Die Schwelle ist ein Prozentsatz des Startkapitals (Parameter cautiousBelowPercent).
 // Der Modus wird zu Beginn jedes Zyklus festgelegt und gilt bis zu dessen Ende.
+//
+// Ohne Stufen (Stufenschritt 0): vorsichtig, solange der Kontostand unter p % des
+// Startkapitals liegt (p = cautiousBelowPercent).
+//
+// Mit Stufen (Stufenschritt S > 0, Startkapital C):
+//   Stufe k beginnt bei C + k·S (Stufe 0 bei C, Stufe 1 bei C + S, …). Wird ein Stufenbeginn
+//   erreicht, gilt die neue Stufe und es wird aggressiv gespielt.
+//   Vorsichtig wird es unter der Schwelle der Stufe:
+//     Stufe 0:   unter p % von C                (C = 1000, p = 50 % → unter 500)
+//     Stufe ≥ 1: unter Stufenbeginn − p % von S (C = 1000, S = 5000, p = 50 % → 6000 − 2500 = 3500)
+//   Einmal vorsichtig, bleibt es vorsichtig, bis entweder der Stufenbeginn wieder erreicht ist
+//   (dann aggressiv) oder das Kapital auf den Beginn der Stufe darunter fällt (dann gilt
+//   diese Stufe, wieder aggressiv; in Stufe 0 gibt es keine Stufe darunter).
 //
 // Reicht das Guthaben nicht für die nächste Stufe, wird der Rest gesetzt.
 // Das Tischmaximum gilt je Einzelwette: Große Einsätze werden auf kleinere Wetten verteilt
@@ -123,10 +135,37 @@ function multiplier(mode, step) {
   return 3 ** Math.floor((step - 1) / 2); // 1, 1, 3, 3, 9, 9 …
 }
 
+/**
+ * Spielweise für den nächsten Zyklus ('aggressive' oder 'cautious').
+ * `state` hält Stufe und Vorsichts-Zustand ({ tier, cautious }) und wird angepasst.
+ */
+function decideMode(state, bankroll, startBankroll, percent, tierStep) {
+  const p = percent / 100;
+  if (!(tierStep > 0)) {
+    state.tier = 0;
+    state.cautious = bankroll < startBankroll * p; // bisherige Regel, ohne Halten
+    return state.cautious ? 'cautious' : 'aggressive';
+  }
+  const tierStart = (k) => startBankroll + k * tierStep;
+  // Nächste Stufe(n) erreicht: aufsteigen, aggressiv
+  while (bankroll >= tierStart(state.tier + 1)) {
+    state.tier += 1;
+    state.cautious = false;
+  }
+  // Auf den Beginn der Stufe darunter gefallen: absteigen, aggressiv
+  while (state.tier > 0 && bankroll <= tierStart(state.tier - 1)) {
+    state.tier -= 1;
+    state.cautious = false;
+  }
+  const threshold = state.tier === 0 ? startBankroll * p : tierStart(state.tier) - tierStep * p;
+  if (state.cautious && bankroll >= tierStart(state.tier)) state.cautious = false; // Stufenbeginn wieder erreicht
+  if (!state.cautious && bankroll < threshold) state.cautious = true;
+  return state.cautious ? 'cautious' : 'aggressive';
+}
+
 function startCycle(ctx) {
   const st = ctx.state;
-  const threshold = (ctx.startBankroll * ctx.params.cautiousBelowPercent) / 100;
-  st.mode = ctx.bankroll < threshold ? 'cautious' : 'aggressive';
+  st.mode = decideMode(st, ctx.bankroll, ctx.startBankroll, ctx.params.cautiousBelowPercent, ctx.params.tierStep);
   st.step = 1;
   st.cycles += 1;
 }
@@ -137,11 +176,13 @@ export default {
 
   params: {
     baseBet: 10, // wird vom Feld „Basiseinsatz“ überschrieben
-    cautiousBelowPercent: 100, // Kontostand bei Zyklusbeginn unter X % des Startkapitals → vorsichtig
+    cautiousBelowPercent: 100, // ohne Stufen: vorsichtig unter X % des Startkapitals; mit Stufen siehe oben
+    tierStep: 0, // Stufenschritt in €, 0 = keine Stufen
     placement: 'zufall', // zufall, dutzend, kolonne oder verteilt
   },
   paramLabels: {
-    cautiousBelowPercent: 'Vorsichtig unter % des Startkapitals',
+    cautiousBelowPercent: 'Vorsichtig unter % (Startkapital bzw. Stufenschritt)',
+    tierStep: 'Stufenschritt in € (0 = aus)',
     placement: 'Platzierung',
   },
   paramOptions: {
@@ -153,6 +194,8 @@ export default {
     ctx.state.step = 0; // 0 = nächste Runde beginnt einen neuen Zyklus
     ctx.state.mode = 'aggressive';
     ctx.state.cycles = 0;
+    ctx.state.tier = 0; // aktuelle Stufe (nur mit Stufenschritt > 0)
+    ctx.state.cautious = false; // vorsichtig, bis Stufenbeginn erreicht oder Stufe darunter
   },
 
   nextBets(ctx) {
@@ -184,6 +227,9 @@ export default {
     }
     return [];
   },
+
+  // Für Tests und zum Nachvollziehen der Stufenlogik.
+  decideMode,
 
   onResult(ctx, result) {
     const st = ctx.state;

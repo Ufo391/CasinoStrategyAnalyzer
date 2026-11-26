@@ -84,7 +84,17 @@ Bei En Prison zählt ein gefangener Einsatz für die Progressionen weder als Gew
 - **Zyklus:** beginnt mit dem Basiseinsatz B und endet mit dem ersten Gewinn. Jede Stufe wird zweimal gespielt, dann verdreifacht.
   - aggressiv: B, B, 3B, 3B, 9B, 9B, 27B … – ein Gewinn bringt über den Zyklus mindestens +1 B.
   - vorsichtig: B, B, B, 3B, 3B, 9B, 9B … – ein Gewinn bringt über den Zyklus mindestens ±0.
-- **Modus:** zu Beginn jedes Zyklus. Liegt der Kontostand unter `cautiousBelowPercent` % des Startkapitals (Standard 100), wird der Zyklus vorsichtig gespielt, sonst aggressiv. 0 = immer aggressiv, ein sehr hoher Wert = immer vorsichtig.
+- **Modus:** zu Beginn jedes Zyklus festgelegt, gilt bis zu dessen Ende.
+  - **Ohne Stufen** (`tierStep` = 0, Standard): Liegt der Kontostand unter `cautiousBelowPercent` % des Startkapitals (Standard 100), wird vorsichtig gespielt, sonst aggressiv. 0 = immer aggressiv, ein sehr hoher Wert = immer vorsichtig.
+  - **Mit Stufen** (`tierStep` = S > 0, Startkapital C, p = `cautiousBelowPercent`): Stufe k beginnt bei C + k·S. Wird ein Stufenbeginn erreicht, gilt diese Stufe und es wird aggressiv gespielt. Vorsichtig wird es in Stufe 0 unter p % von C, in Stufe k ≥ 1 unter (C + k·S) − p % von S. Einmal vorsichtig, bleibt es vorsichtig, bis entweder der Stufenbeginn wieder erreicht ist (dann aggressiv) oder das Kapital auf den Beginn der Stufe darunter fällt (dann gilt diese Stufe, wieder aggressiv).
+
+    | Beispiel: C = 1.000, S = 5.000, p = 50 % | Stufenbeginn | vorsichtig unter | vorsichtig bis |
+    |---|---|---|---|
+    | Stufe 0 | 1.000 | 500 | wieder 1.000 |
+    | Stufe 1 | 6.000 | 3.500 | wieder 6.000 oder Fall auf 1.000 (→ Stufe 0) |
+    | Stufe 2 | 11.000 | 8.500 | wieder 11.000 oder Fall auf 6.000 (→ Stufe 1) |
+
+    Bei p = 30 % lägen die Schwellen bei 300, 4.500 und 9.500.
 - **Guthaben reicht nicht:** Der Rest wird gesetzt (Rest auf ein Vielfaches von 12 Cent abgerundet, falls er sich sonst nicht exakt aufteilen lässt).
 - **Tischmaximum:** gilt je Einzelwette. Große Einsätze werden fein verteilt (bis zu 12 Pleins). Passt selbst das nicht mehr unter das Maximum, endet der Zyklus und es geht mit B weiter.
 - **Platzierung** (`placement`): `zufall` (Standard), `dutzend`, `kolonne` oder `verteilt`. Eine feste Vorgabe, die nicht ins Tischlimit passt, weicht auf die übrigen Arten aus.
