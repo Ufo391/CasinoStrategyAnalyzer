@@ -10,7 +10,11 @@
 - Repo muss öffentlich sein oder einen bezahlten GitHub-Plan haben.
 
 ## Tests
-- Engine-Tests laufen im Browser oder in Node. Keine externen Abhängigkeiten.
+- Eigener minimaler Test-Runner im Ordner `tests/`, ohne externe Abhängigkeiten.
+- Ausführung in Node: `node tests/run.mjs`. Im Browser: `tests/index.html` öffnen.
+- Keine `package.json`-Abhängigkeiten und kein Build-Schritt, damit GitHub Pages unverändert ausliefert.
+- Der Ordner `tests/` wird mitveröffentlicht. Er enthält nur JavaScript-Dateien und stört die Seite nicht. Sensible Daten gehören nicht hinein.
+- Tests laufen vor jedem Commit, der Engine oder Export betrifft.
 - Pflichtfälle:
   - Jede Wettart mit festem Ergebnis, Gewinn und Verlust
   - Auszahlungen gegen die Tabelle in [SPIELE.md](SPIELE.md)
@@ -35,5 +39,7 @@
 6. Auswertung und Histogramm
 7. Blackjack
 
-## Offene Punkte
-- Ist Unit-Test-Framework gewünscht, oder reicht eine einfache Testdatei ohne Abhängigkeiten?
+## Entschiedene Punkte
+- Oberfläche auf Deutsch, Code auf Englisch.
+- Tests ohne externes Framework, siehe oben.
+- CSV im Standardformat, Auswertung über einen KI-Skill.

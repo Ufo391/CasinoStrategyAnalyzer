@@ -34,9 +34,8 @@ Spalten in dieser Reihenfolge:
 | `forced_spins` | Anzahl vorgegebener Spins im Lauf |
 
 ## Format
-- Trennzeichen: Semikolon, Dezimaltrennzeichen Komma (deutsches Excel). Die Einstellung soll umschaltbar sein.
-- Kodierung: UTF-8 mit BOM, damit Umlaute in Excel stimmen.
+- Standard-CSV: Trennzeichen Komma, Dezimaltrennzeichen Punkt, Kodierung UTF-8 ohne BOM, Zeilenende `\n`.
+- Erste Zeile ist immer die Kopfzeile mit den Spaltennamen aus den Tabellen oben.
+- Werte mit Komma oder Anführungszeichen werden nach RFC 4180 in Anführungszeichen gesetzt.
 - Dateiname: `session-<datum>-<seed>-verlauf.csv` bzw. `...-zusammenfassung.csv`.
-
-## Offene Punkte
-- Soll Excel-Kompatibilität Vorrang vor Komma-Punkt-Standard haben?
+- Ziel ist eine Auswertung durch einen KI-Skill. Das Format bleibt deshalb stabil. Änderungen werden hier dokumentiert und in der Versionsangabe vermerkt.

@@ -49,6 +49,7 @@ Casinospiele im Schnelldurchlauf simulieren, um Einsatzstrategien anhand ihres E
 simulation.worker.js       Simulation im Hintergrund
 ```
 
-## Offene Punkte
-- Sprache: deutsche Oberfläche, englischer Code?
-- Unit-Tests für Engine und Strategien?
+## Entschieden
+- **Sprache:** deutsche Oberfläche, englischer Code
+- **Tests:** eigene Tests ohne externe Abhängigkeiten, kein Build-Schritt, siehe [ENTWICKLUNG.md](docs/ENTWICKLUNG.md)
+- **CSV:** Standardformat (Komma, Punkt als Dezimaltrennzeichen, UTF-8), da die Auswertung über einen KI-Skill erfolgt. Siehe [EXPORT.md](docs/EXPORT.md)
