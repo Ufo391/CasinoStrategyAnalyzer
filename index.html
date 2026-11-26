@@ -2,11 +2,375 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Casinospiele im Schnelldurchlauf simulieren und Einsatzstrategien vergleichen.">
+<meta name="theme-color" content="#0f6b3f">
 <title>Casino-Simulator</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230f6b3f'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23fff' stroke-width='2' stroke-dasharray='3 2.2'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23c0392b'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="ui/styles.css">
+<script type="module" src="ui/app.js"></script>
 </head>
 <body>
-<h1>Casino-Simulator</h1>
-<p>Im Aufbau. Diese Seite wird in Kürze durch die Anwendung ersetzt.</p>
+<header class="app-header">
+  <div class="app-header-inner">
+    <a class="brand" href="#simulation">
+      <svg class="brand-logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="currentColor"/><circle cx="16" cy="16" r="10" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 2.2"/><circle cx="16" cy="16" r="4" fill="#c0392b"/></svg>
+      <span>Casino-Simulator</span>
+    </a>
+    <nav class="tabs" aria-label="Bereiche">
+      <a href="#simulation" data-tab="simulation">Simulation</a>
+      <a href="#manuell" data-tab="manuell">Manuell</a>
+      <a href="#strategien" data-tab="strategien">Strategien</a>
+      <a href="#hilfe" data-tab="hilfe">Hilfe</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <noscript><p class="card">Diese Seite braucht JavaScript.</p></noscript>
+
+  <!-- Simulation -->
+  <section id="tab-simulation" class="tab-panel" aria-labelledby="sim-heading">
+    <div class="layout-sim">
+      <form id="sim-form" class="card form" novalidate>
+        <h2 id="sim-heading">Simulation</h2>
+
+        <fieldset>
+          <legend>Spiel</legend>
+          <div class="grid2">
+            <label>Variante
+              <select id="sim-variant">
+                <option value="european">Europäisch (0)</option>
+                <option value="american">Amerikanisch (0/00)</option>
+              </select>
+            </label>
+            <label>Sonderregel
+              <select id="sim-rule">
+                <option value="none">keine</option>
+                <option value="la_partage">La Partage</option>
+                <option value="en_prison">En Prison</option>
+              </select>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Strategie</legend>
+          <label>Strategie
+            <select id="sim-strategy"></select>
+          </label>
+          <p class="hint" id="sim-strategy-desc"></p>
+          <div id="sim-params" class="grid2"></div>
+          <div class="link-row">
+            <button type="button" class="btn-link" id="sim-edit-strategy">Im Editor öffnen</button>
+            <button type="button" class="btn-link" id="sim-reset-params">Parameter zurücksetzen</button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Kapital und Tisch</legend>
+          <div class="grid2">
+            <label>Startkapital <input id="sim-bankroll" type="number" min="0" step="any" value="1000" inputmode="decimal"></label>
+            <label>Basiseinsatz <input id="sim-basebet" type="number" min="0.01" step="any" value="10" inputmode="decimal"></label>
+            <label>Tischminimum <input id="sim-min" type="number" min="0.01" step="any" value="1" inputmode="decimal"></label>
+            <label>Tischmaximum <input id="sim-max" type="number" min="0.01" step="any" value="1000" inputmode="decimal"></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Lauf-Ende</legend>
+          <p class="hint">Ein Lauf endet bei der ersten erfüllten Bedingung.</p>
+          <div class="end-list">
+            <label class="end-row">
+              <input type="checkbox" id="end-bust" checked>
+              <span class="end-name">Pleite</span>
+              <small class="end-note">Kontostand unter Mindesteinsatz</small>
+            </label>
+            <div class="end-row">
+              <input type="checkbox" id="end-target-on" aria-label="Zielkapital aktiv">
+              <label class="end-name" for="end-target">Zielkapital</label>
+              <input type="number" id="end-target" value="2000" min="0" step="any" inputmode="decimal">
+            </div>
+            <div class="end-row">
+              <input type="checkbox" id="end-spins-on" checked aria-label="Feste Spinzahl aktiv">
+              <label class="end-name" for="end-spins">Feste Spinzahl</label>
+              <input type="number" id="end-spins" value="100" min="1" step="1" inputmode="numeric">
+            </div>
+            <div class="end-row">
+              <input type="checkbox" id="end-stoploss-on" aria-label="Stop-Loss aktiv">
+              <label class="end-name" for="end-stoploss">Stop-Loss (Verlust)</label>
+              <input type="number" id="end-stoploss" value="500" min="0" step="any" inputmode="decimal">
+            </div>
+            <div class="end-row">
+              <input type="checkbox" id="end-wingoal-on" aria-label="Gewinnziel aktiv">
+              <label class="end-name" for="end-wingoal">Gewinnziel (Gewinn)</label>
+              <input type="number" id="end-wingoal" value="500" min="0" step="any" inputmode="decimal">
+            </div>
+            <div class="end-row">
+              <input type="checkbox" checked disabled data-always-disabled="true" aria-label="Sicherheitsgrenze immer aktiv">
+              <label class="end-name" for="end-safety">Sicherheitsgrenze <small>(immer aktiv)</small></label>
+              <input type="number" id="end-safety" value="1000000" min="1" step="1" inputmode="numeric">
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Läufe und Seed</legend>
+          <div class="grid2">
+            <label>Anzahl Läufe <input id="sim-runs" type="number" min="1" max="1000000" step="1" value="1000" inputmode="numeric"></label>
+            <label>Seed
+              <span class="input-button">
+                <input id="sim-seed" type="text" inputmode="numeric" autocomplete="off" placeholder="leer = zufällig">
+                <button type="button" class="btn icon" id="sim-seed-random" title="Neuen zufälligen Seed erzeugen" aria-label="Zufälliger Seed">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="16" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="16" cy="8" r="1.6"/><circle cx="8" cy="16" r="1.6"/></svg>
+                </button>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <details class="debug-box" id="sim-debug">
+          <summary>Debug: Ergebnisse vorgeben <span class="badge danger" id="sim-debug-badge" hidden>aktiv</span></summary>
+          <label>Vorgegebene Ergebnisse
+            <input id="sim-forced" type="text" autocomplete="off" placeholder="z. B. 31, 0, 00">
+          </label>
+          <p class="field-error" id="sim-forced-error"></p>
+          <div class="grid2">
+            <label>Gilt für
+              <select id="sim-forced-scope">
+                <option value="first">nur Lauf 1</option>
+                <option value="all">jeden Lauf</option>
+              </select>
+            </label>
+            <label class="check"><input type="checkbox" id="sim-forced-stats"> Debug-Läufe in die Statistik aufnehmen</label>
+          </div>
+          <p class="hint">Vorgegebene Ergebnisse ersetzen die ersten Spins eines Laufs. Solche Läufe sind im Export als <code>debug</code> markiert und zählen standardmäßig nicht in der Auswertung.</p>
+        </details>
+
+        <details>
+          <summary>Verlauf aufzeichnen</summary>
+          <div class="grid2">
+            <label>Läufe mit Verlauf <input id="sim-record-runs" type="number" min="0" step="1" value="5" inputmode="numeric"></label>
+            <label>Höchstens Spins <input id="sim-record-max" type="number" min="0" step="1" value="100000" inputmode="numeric"></label>
+          </div>
+          <p class="hint">Der Verlauf (eine Zeile pro Wette) wird für die ersten Läufe gespeichert. Die Zusammenfassung enthält immer alle Läufe.</p>
+        </details>
+
+        <p class="form-error" id="sim-error" role="alert"></p>
+        <div class="actions sticky-actions">
+          <button type="submit" class="btn primary" id="sim-start">Simulation starten</button>
+          <button type="button" class="btn" id="sim-abort" disabled>Abbrechen</button>
+        </div>
+        <div class="progress" id="sim-progress" hidden>
+          <div class="bar"><span id="sim-progress-bar"></span></div>
+          <p id="sim-progress-text" class="hint"></p>
+        </div>
+      </form>
+
+      <div class="sim-output">
+        <section class="card" id="sim-results" aria-live="polite">
+          <h2>Ergebnis</h2>
+          <p class="empty">Noch keine Simulation. Wähle links Strategie und Einstellungen und starte die Simulation.</p>
+        </section>
+        <section class="card" id="sim-compare">
+          <div class="card-head">
+            <h2>Vergleich</h2>
+            <button type="button" class="btn small" id="sim-compare-clear">Leeren</button>
+          </div>
+          <div id="sim-compare-body"></div>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- Manuell -->
+  <section id="tab-manuell" class="tab-panel" hidden aria-labelledby="m-heading">
+    <div class="layout-manual">
+      <div class="manual-main">
+        <div class="card manual-board">
+          <div class="card-head">
+            <h2 id="m-heading">Manuell spielen</h2>
+            <span class="badge" id="m-variant-badge"></span>
+          </div>
+          <div class="stats-row">
+            <div><small>Kontostand</small><strong id="m-bankroll">–</strong></div>
+            <div><small>Gesetzt</small><strong id="m-stake">–</strong></div>
+            <div><small>Spins</small><strong id="m-spins">–</strong></div>
+            <div><small>Gewinn</small><strong id="m-profit">–</strong></div>
+          </div>
+          <div class="chip-bar" id="m-chips" role="radiogroup" aria-label="Jetonwert"></div>
+          <div class="table-tools">
+            <label class="check"><input type="checkbox" id="m-remove-mode"> Antippen entfernt Jetons</label>
+            <span class="hint" id="m-hover-info"></span>
+          </div>
+          <div id="m-table" class="roulette-table"></div>
+          <div class="spin-bar" id="m-spin-bar">
+            <span class="num-chip green" id="m-bar-result">–</span>
+            <span class="spin-bar-info"><small>Kontostand</small><strong id="m-bar-bankroll">–</strong></span>
+            <span class="spin-bar-info"><small>Gesetzt</small><strong id="m-bar-stake">–</strong></span>
+            <button type="button" class="btn primary" id="m-spin-mobile">Drehen</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="manual-side">
+        <div class="card">
+          <div class="debug-banner" id="m-debug-banner" hidden></div>
+          <div class="result-box">
+            <div class="result-number green" id="m-result">–</div>
+            <div class="result-info">
+              <p id="m-result-text" class="hint">Wetten setzen und drehen.</p>
+              <ul id="m-result-bets" class="outcome-list"></ul>
+            </div>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn primary big" id="m-spin">Drehen</button>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn small" id="m-undo">Rückgängig</button>
+            <button type="button" class="btn small" id="m-clear">Alle entfernen</button>
+            <button type="button" class="btn small" id="m-repeat">Letzte wiederholen</button>
+            <label class="check small"><input type="checkbox" id="m-keep" checked> Wetten liegen lassen</label>
+          </div>
+          <h3>Gesetzte Wetten</h3>
+          <ul id="m-bets" class="bet-list"></ul>
+          <p class="field-error" id="m-error" role="alert"></p>
+        </div>
+
+        <details class="card">
+          <summary>Wette per Eingabe</summary>
+          <div class="grid2">
+            <label>Wettart <select id="m-form-type"></select></label>
+            <label>Felder <input id="m-form-fields" type="text" placeholder="z. B. 17, 18" autocomplete="off"></label>
+            <label>Einsatz <input id="m-form-amount" type="number" min="0.01" step="any" value="10" inputmode="decimal"></label>
+            <div class="align-end"><button type="button" class="btn" id="m-form-add">Setzen</button></div>
+          </div>
+          <p class="hint" id="m-form-hint"></p>
+        </details>
+
+        <details class="card debug-box" id="m-debug">
+          <summary>Debug: nächstes Ergebnis festlegen <span class="badge danger" id="m-debug-badge" hidden>aktiv</span></summary>
+          <div class="input-button">
+            <input id="m-forced" type="text" placeholder="z. B. 31 oder 31, 0, 00" autocomplete="off">
+            <button type="button" class="btn" id="m-forced-add">Vormerken</button>
+          </div>
+          <p class="field-error" id="m-forced-error"></p>
+          <div class="queue" id="m-queue"></div>
+          <p class="hint">Jedes vorgemerkte Ergebnis gilt für genau einen Spin. Danach kommt wieder der Zufall. Solche Spins sind im Export mit <code>forced = true</code> markiert.</p>
+        </details>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Verlauf</h3>
+            <div class="actions compact">
+              <button type="button" class="btn small" id="m-export-history">CSV Verlauf</button>
+              <button type="button" class="btn small" id="m-export-summary">CSV Zusammenfassung</button>
+            </div>
+          </div>
+          <div class="history-strip" id="m-history"></div>
+          <div class="table-scroll"><table class="data" id="m-log"></table></div>
+          <div class="actions">
+            <button type="button" class="btn" id="m-end">Session beenden</button>
+          </div>
+          <div id="m-summary"></div>
+        </div>
+
+        <details class="card" id="m-settings">
+          <summary>Tisch-Einstellungen (neue Session)</summary>
+          <div class="grid2">
+            <label>Variante
+              <select id="m-variant">
+                <option value="european">Europäisch (0)</option>
+                <option value="american">Amerikanisch (0/00)</option>
+              </select>
+            </label>
+            <label>Sonderregel
+              <select id="m-rule">
+                <option value="none">keine</option>
+                <option value="la_partage">La Partage</option>
+                <option value="en_prison">En Prison</option>
+              </select>
+            </label>
+            <label>Startkapital <input id="m-start" type="number" min="0" step="any" value="1000" inputmode="decimal"></label>
+            <label>Seed <input id="m-seed" type="text" inputmode="numeric" placeholder="leer = zufällig" autocomplete="off"></label>
+            <label>Tischminimum <input id="m-min" type="number" min="0.01" step="any" value="1" inputmode="decimal"></label>
+            <label>Tischmaximum <input id="m-max" type="number" min="0.01" step="any" value="1000" inputmode="decimal"></label>
+          </div>
+          <p class="field-error" id="m-settings-error"></p>
+          <div class="actions">
+            <button type="button" class="btn primary" id="m-new">Neue Session starten</button>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- Strategien -->
+  <section id="tab-strategien" class="tab-panel" hidden aria-labelledby="st-heading">
+    <div class="layout-editor">
+      <aside class="card strategy-list">
+        <h2 id="st-heading">Strategien</h2>
+        <ul id="st-list" class="select-list"></ul>
+        <div class="actions">
+          <button type="button" class="btn" id="st-new">Neu aus Vorlage</button>
+          <label class="btn" for="st-upload">Hochladen</label>
+          <input type="file" id="st-upload" accept=".js,.json,application/json,text/javascript" class="visually-hidden">
+        </div>
+        <p class="hint">Eigene Strategien werden in diesem Browser gespeichert (localStorage).</p>
+      </aside>
+
+      <div class="card editor-card">
+        <p class="warning">Strategien sind JavaScript-Code und laufen in einem Hintergrund-Thread dieser Seite. Einen harten Schutz gibt es im Browser nicht. Lade nur Dateien aus vertrauenswürdigen Quellen.</p>
+        <div class="card-head">
+          <h2 id="st-title">–</h2>
+          <span class="badge" id="st-badge"></span>
+        </div>
+        <div class="code-editor" id="st-editor">
+          <pre class="gutter" id="st-gutter" aria-hidden="true"></pre>
+          <textarea id="st-code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Strategie-Code"></textarea>
+        </div>
+        <div id="st-status" class="status" role="status"></div>
+        <div class="actions">
+          <button type="button" class="btn" id="st-check">Prüfen</button>
+          <button type="button" class="btn primary" id="st-save">Speichern</button>
+          <button type="button" class="btn" id="st-use">In Simulation verwenden</button>
+          <button type="button" class="btn" id="st-download-js">Download .js</button>
+          <button type="button" class="btn" id="st-download-json">Download .json</button>
+          <button type="button" class="btn danger" id="st-delete">Löschen</button>
+        </div>
+        <details class="reference">
+          <summary>Kurzreferenz</summary>
+          <div id="st-reference"></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- Hilfe -->
+  <section id="tab-hilfe" class="tab-panel" hidden aria-labelledby="help-heading">
+    <div class="card prose">
+      <h2 id="help-heading">Hilfe</h2>
+      <h3>Simulation</h3>
+      <p>Eine Strategie spielt automatisch viele Läufe im Schnelldurchlauf. Jeder Lauf beginnt mit dem Startkapital und endet bei der ersten erfüllten Ende-Bedingung. Die Auswertung zeigt Endkontostände, Pleite-Quote, Drawdown und ein Histogramm. Der Seed macht jede Session reproduzierbar: gleicher Seed, gleiche Einstellungen und gleiche Strategie ergeben exakt dasselbe Ergebnis.</p>
+      <h3>Manuell</h3>
+      <p>Jetonwert wählen und auf den Tisch tippen. Die Mitte einer Zahl ist Plein, die Linie zwischen zwei Zahlen ein Split, die Kreuzung von vier Zahlen ein Corner. Am rechten Rand liegen Street (Mitte der Reihe) und Sixline (Linie zwischen zwei Reihen). An der Linie zur Null liegen die Null-Wetten (Split, Trio, First Four bzw. Basket am rechten Rand). Am Computer zeigt das Überfahren mit der Maus, welche Zahlen eine Wette abdeckt.</p>
+      <h3>Debug</h3>
+      <p>Im Debug-Bereich lässt sich das nächste Ergebnis festlegen, z. B. <code>31</code>, oder eine Folge wie <code>31, 0, 00</code>. Jeder Wert gilt für genau einen Spin. Solche Spins sind deutlich markiert und im Export gekennzeichnet.</p>
+      <h3>Strategien</h3>
+      <p>Strategien sind kleine JavaScript-Objekte mit <code>name</code> und <code>nextBets(ctx)</code>. Die Vorlage „Eigene Strategie (Vorlage)“ zeigt alle Felder. Eigene Strategien lassen sich speichern, als <code>.js</code> oder <code>.json</code> herunterladen und wieder hochladen.</p>
+      <h3>Export</h3>
+      <p>Der CSV-Export ist Standard-CSV (Komma, Punkt, UTF-8) mit einer Zeile pro Wette im Verlauf und einer Zeile pro Lauf in der Zusammenfassung. Das Format ist in der Dokumentation beschrieben.</p>
+      <h3>Mehr</h3>
+      <ul>
+        <li><a href="https://github.com/Ufo391/CasinoStrategyAnalyzer/tree/main/docs" target="_blank" rel="noopener">Dokumentation auf GitHub</a></li>
+        <li><a href="tests/index.html">Tests im Browser ausführen</a></li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="app-footer">
+  <p>Casino-Simulator <span id="app-version"></span> · Nur zu Analysezwecken. Keine Strategie überwindet den Hausvorteil.</p>
+</footer>
 </body>
 </html>

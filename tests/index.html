@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tests – Casino-Simulator</title>
+<style>
+  :root { --bg: #f3f4f1; --surface: #fff; --text: #1b1f1c; --muted: #5b645e; --ok: #1a7f45; --bad: #b42318; --border: #dadfd9; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1211; --surface: #181c1a; --text: #e7ebe8; --muted: #9aa49d; --ok: #4cc38a; --bad: #f97066; --border: #2c332f; color-scheme: dark; }
+  }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; }
+  .summary { font-weight: 700; font-size: 1.1rem; padding: 12px 16px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); }
+  .summary.ok { color: var(--ok); } .summary.bad { color: var(--bad); }
+  ul { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 4px; }
+  li { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; overflow-wrap: anywhere; }
+  li.ok::before { content: "✓ "; color: var(--ok); font-weight: 700; }
+  li.bad::before { content: "✗ "; color: var(--bad); font-weight: 700; }
+  li small { color: var(--muted); }
+  pre { white-space: pre-wrap; font-size: 0.8rem; color: var(--bad); margin: 4px 0 0; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tests</h1>
+  <p><a href="../index.html">Zurück zur Anwendung</a> · Dieselben Tests laufen in Node mit <code>node tests/run.mjs</code>.</p>
+  <div id="summary" class="summary">Tests laufen …</div>
+  <ul id="results"></ul>
+</main>
+<script type="module">
+  import { runTests } from './harness.js';
+  import './all.js';
+
+  const list = document.getElementById('results');
+  const summary = await runTests({
+    readText: (path) => fetch(new URL(`../${path}`, import.meta.url)).then((r) => {
+      if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
+      return r.text();
+    }),
+    onResult(r) {
+      const li = document.createElement('li');
+      li.className = r.ok ? 'ok' : 'bad';
+      li.append(r.name, ' ');
+      const ms = document.createElement('small');
+      ms.textContent = `(${r.ms} ms)`;
+      li.append(ms);
+      if (!r.ok) {
+        const pre = document.createElement('pre');
+        pre.textContent = r.error && r.error.stack ? r.error.stack : String(r.error);
+        li.append(pre);
+      }
+      list.append(li);
+    },
+  });
+  const el = document.getElementById('summary');
+  el.textContent = `${summary.passed} bestanden, ${summary.failed} fehlgeschlagen (${summary.ms} ms)`;
+  el.className = `summary ${summary.failed ? 'bad' : 'ok'}`;
+  document.title = `${summary.failed ? '✗' : '✓'} Tests – Casino-Simulator`;
+</script>
+</body>
+</html>

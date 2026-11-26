@@ -1,0 +1,570 @@
+// Manual mode: place bets on the table, spin, debug queue, history and CSV export.
+// The session is stored as a list of inputs (bets + forced value per spin) and rebuilt
+// by replaying them with the same seed. So a reload restores the exact state.
+import { $, h, money, signedMoney, int, download, numberValue, sessionId, toast, colorClass } from './dom.js';
+import * as storage from './storage.js';
+import { createTable, betKey } from './table.js';
+import { createRoulette } from '../engine/games/roulette.js';
+import { createRng, parseSeed, randomSeed } from '../engine/rng.js';
+import { createForcedQueue, parseForcedInput } from '../engine/forced.js';
+import { createTableSession, round2 } from '../engine/session.js';
+import { historyCsv, summaryCsv, csvFileName } from '../export/csv.js';
+import { VARIANT_LABELS, RULE_LABELS } from './simulation.js';
+
+const STATE_KEY = 'manualSession';
+const CHIP_KEY = 'manualChip';
+const CHIP_VALUES = [1, 5, 10, 25, 100, 500];
+const LOG_ROWS = 200;
+
+let state = null; // persisted inputs
+let game = null;
+let session = null;
+let records = [];
+let table = null;
+let undoStack = [];
+let chip = 10;
+
+function defaultSettings() {
+  return { variant: 'european', rule: 'none', startBankroll: 1000, min: 1, max: 1000, seed: randomSeed() };
+}
+
+function newState(settings) {
+  return {
+    version: 1,
+    settings,
+    sessionId: sessionId('man'),
+    startedAt: new Date().toISOString(),
+    played: [],
+    pending: [],
+    lastBets: [],
+    queue: [],
+    ended: false,
+    endReason: null,
+  };
+}
+
+function persist() {
+  storage.save(STATE_KEY, state);
+}
+
+/** Builds game and session from the stored inputs. */
+function rebuild() {
+  const s = state.settings;
+  game = createRoulette({ variant: s.variant, rule: s.rule });
+  session = createTableSession({
+    game, rng: createRng(s.seed), startBankroll: s.startBankroll, limits: { min: s.min, max: s.max }, forced: createForcedQueue(),
+  });
+  records = [];
+  for (const entry of state.played) {
+    if (entry.forcedValue !== null && entry.forcedValue !== undefined) session.forced.push(entry.forcedValue);
+    records.push(session.play(entry.bets));
+  }
+  session.forced.push(...state.queue);
+  undoStack = [];
+  table = createTable(game, { onBet: tapBet, onHover: (text) => { $('#m-hover-info').textContent = text; } });
+  $('#m-table').textContent = '';
+  $('#m-table').append(table.el);
+  fillTypeSelect();
+}
+
+// ---------- bets ----------
+
+function totalStake(bets) {
+  return round2(bets.reduce((sum, b) => sum + b.amount, 0));
+}
+
+function showError(text) {
+  $('#m-error').textContent = text || '';
+  if (text) toast(text, 'error');
+}
+
+/** Replaces the pending bets after checking them against the table. */
+function setPending(next, { remember = true } = {}) {
+  const check = session.checkBets(next);
+  if (check.rejected.length > 0) {
+    showError(check.rejected[0].reason);
+    return false;
+  }
+  if (remember) undoStack.push(state.pending.map((b) => ({ ...b, fields: [...b.fields] })));
+  if (undoStack.length > 100) undoStack.shift();
+  state.pending = check.accepted.map((a) => a.bet);
+  showError('');
+  persist();
+  render();
+  return true;
+}
+
+function addBet(bet, amount) {
+  if (state.ended) return;
+  const checked = game.validateBet({ ...bet, amount });
+  if (!checked.ok) {
+    showError(checked.error);
+    return;
+  }
+  const key = betKey(checked.bet);
+  const next = state.pending.map((b) => ({ ...b }));
+  const existing = next.find((b) => betKey(b) === key);
+  if (existing) existing.amount = round2(existing.amount + amount);
+  else next.push(checked.bet);
+  if (setPending(next)) toast(`${game.describeBet(checked.bet)}: ${money(existing ? existing.amount : amount)}`);
+}
+
+function reduceBet(bet, amount) {
+  const key = betKey(bet);
+  const next = [];
+  for (const b of state.pending) {
+    if (betKey(b) !== key) next.push({ ...b });
+    else if (b.amount - amount > 0) next.push({ ...b, amount: round2(b.amount - amount) });
+  }
+  setPending(next);
+}
+
+function tapBet(bet) {
+  if (state.ended) return;
+  if ($('#m-remove-mode').checked) reduceBet(bet, chip);
+  else addBet(bet, chip);
+}
+
+// ---------- spin ----------
+
+let rolling = false;
+
+function spin() {
+  if (state.ended || rolling) return;
+  const bets = state.pending.map((b) => ({ ...b, fields: [...b.fields] }));
+  const check = session.checkBets(bets);
+  if (check.rejected.length > 0) {
+    showError(check.rejected[0].reason);
+    return;
+  }
+  const rec = session.play(bets);
+  records.push(rec);
+  state.played.push({ bets, forcedValue: rec.forced ? rec.number : null });
+  state.queue = session.forced.list();
+  if (bets.length > 0) state.lastBets = bets;
+  if (!$('#m-keep').checked) state.pending = [];
+  else {
+    // Keep what still fits: drop bets that exceed the new available amount.
+    const keep = session.checkBets(state.pending);
+    state.pending = keep.accepted.map((a) => a.bet);
+  }
+  undoStack = [];
+  const locked = session.available() < session.bankroll;
+  if (session.available() < session.limits.min && !locked) {
+    state.ended = true;
+    state.endReason = 'bust';
+  }
+  persist();
+  animateResult(rec);
+}
+
+function animateResult(rec) {
+  const box = $('#m-result');
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) {
+    render();
+    return;
+  }
+  rolling = true;
+  $('#m-spin').disabled = true;
+  $('#m-spin-mobile').disabled = true;
+  box.classList.add('rolling');
+  const numbers = game.numbers;
+  let i = 0;
+  const timer = setInterval(() => {
+    const n = numbers[(i * 7 + 3) % numbers.length];
+    box.textContent = String(n);
+    box.className = `result-number rolling ${colorClass(game.colorOf(n))}`;
+    i += 1;
+  }, 45);
+  setTimeout(() => {
+    clearInterval(timer);
+    rolling = false;
+    render();
+    if (state.ended && state.endReason === 'bust') toast('Pleite – Session beendet', 'error');
+  }, 420);
+}
+
+// ---------- rendering ----------
+
+function fillTypeSelect() {
+  const select = $('#m-form-type');
+  const current = select.value;
+  select.textContent = '';
+  for (const t of game.bets) select.append(h('option', { value: t.type }, `${t.label} (${t.payout}:1)`));
+  if ([...select.options].some((o) => o.value === current)) select.value = current;
+  updateFormHint();
+}
+
+function updateFormHint() {
+  const type = game.bets.find((t) => t.type === $('#m-form-type').value);
+  if (!type) return;
+  const fieldsInput = $('#m-form-fields');
+  fieldsInput.disabled = type.fields === 'none';
+  const hints = {
+    plein: 'Eine Zahl, z. B. 17',
+    split: 'Zwei benachbarte Zahlen, z. B. 17, 18',
+    street: 'Eine Reihe, z. B. 13, 14, 15',
+    corner: 'Vier Zahlen im Quadrat, z. B. 17, 18, 20, 21',
+    sixline: 'Zwei Reihen, z. B. 31, 32, 33, 34, 35, 36',
+    trio: game.variant === 'american' ? '0, 1, 2 oder 0, 00, 2 oder 00, 2, 3' : '0, 1, 2 oder 0, 2, 3',
+    first_four: '0, 1, 2, 3',
+    basket: '0, 00, 1, 2, 3',
+    dutzend: '1, 2 oder 3',
+    kolonne: '1, 2 oder 3',
+  };
+  fieldsInput.placeholder = type.fields === 'none' ? 'keine Felder nötig' : hints[type.type] ?? '';
+  $('#m-form-hint').textContent = type.fields === 'none' ? `${type.label}: keine Felder nötig.` : `Felder: ${hints[type.type] ?? ''}`;
+}
+
+function describeResult(number, color) {
+  if (color === 'grün') return 'Null';
+  const parts = [color === 'rot' ? 'Rot' : 'Schwarz', number % 2 === 0 ? 'Gerade' : 'Ungerade', number <= 18 ? 'Manque' : 'Passe'];
+  parts.push(`${Math.ceil(number / 12)}. Dutzend`, `Kolonne ${((number - 1) % 3) + 1}`);
+  return parts.join(' · ');
+}
+
+function statusText(status) {
+  return { won: 'gewonnen', lost: 'verloren', half: 'La Partage', imprisoned: 'gefangen (En Prison)', released: 'befreit' }[status] ?? status;
+}
+
+function render() {
+  const s = state.settings;
+  const last = records[records.length - 1];
+  const bankroll = session.bankroll;
+  const stake = totalStake(state.pending);
+
+  $('#m-variant-badge').textContent = `${VARIANT_LABELS[s.variant]} · ${RULE_LABELS[s.rule]} · Tisch ${money(s.min)}–${money(s.max)}`;
+  $('#m-bankroll').textContent = money(bankroll);
+  $('#m-stake').textContent = money(stake);
+  $('#m-spins').textContent = int(session.spin);
+  const profit = round2(bankroll - s.startBankroll);
+  $('#m-profit').textContent = signedMoney(profit);
+  $('#m-profit').className = profit > 0 ? 'pos' : profit < 0 ? 'neg' : '';
+
+  // Result
+  const box = $('#m-result');
+  box.classList.remove('rolling');
+  if (last) {
+    box.textContent = String(last.number);
+    box.className = `result-number ${colorClass(last.color)}${last.forced ? ' forced' : ''}`;
+    $('#m-result-text').textContent = `${describeResult(last.number, last.color)}${last.forced ? ' · vorgegeben (Debug)' : ''} · ${last.bets.length ? signedMoney(last.payout) : 'ausgesetzt'}`;
+    const list = $('#m-result-bets');
+    list.textContent = '';
+    for (const o of last.bets) {
+      list.append(h('li', {}, h('span', {}, `${game.describeBet(o.bet)} (${money(o.bet.amount)}) – ${statusText(o.status)}`),
+        h('strong', { class: o.payout > 0 ? 'pos' : o.payout < 0 ? 'neg' : '' }, signedMoney(o.payout))));
+    }
+    table.markWinner(last.number);
+  } else {
+    box.textContent = '–';
+    box.className = 'result-number green';
+    $('#m-result-text').textContent = 'Jetonwert wählen, auf den Tisch tippen und drehen.';
+    $('#m-result-bets').textContent = '';
+    table.markWinner(null);
+  }
+
+  // Debug
+  const queue = session.forced.list();
+  const debugActive = queue.length > 0;
+  $('#m-debug-badge').hidden = !debugActive;
+  $('#m-debug-banner').hidden = !debugActive;
+  $('#m-debug-banner').textContent = debugActive
+    ? `DEBUG: Das nächste Ergebnis ist vorgegeben (${queue[0]})${queue.length > 1 ? `, danach ${queue.slice(1).join(', ')}` : ''}.`
+    : '';
+  const spinButton = $('#m-spin');
+  spinButton.classList.toggle('debug', debugActive);
+  spinButton.classList.toggle('primary', !debugActive);
+  spinButton.textContent = debugActive ? `Drehen (Debug: ${queue[0]})` : 'Drehen';
+  spinButton.disabled = state.ended || rolling;
+  const mobileSpin = $('#m-spin-mobile');
+  mobileSpin.classList.toggle('debug', debugActive);
+  mobileSpin.classList.toggle('primary', !debugActive);
+  mobileSpin.textContent = debugActive ? `Drehen (${queue[0]})` : 'Drehen';
+  mobileSpin.disabled = state.ended || rolling;
+  $('#m-bar-bankroll').textContent = money(bankroll);
+  $('#m-bar-stake').textContent = money(stake);
+  const barResult = $('#m-bar-result');
+  barResult.textContent = last ? String(last.number) : '–';
+  barResult.className = `num-chip ${last ? colorClass(last.color) : 'green'}${last && last.forced ? ' forced' : ''}`;
+  const queueEl = $('#m-queue');
+  queueEl.textContent = '';
+  queue.forEach((v, i) => {
+    queueEl.append(h('span', { class: `num-chip ${colorClass(game.colorOf(v))}` }, String(v)),
+      h('button', { type: 'button', 'aria-label': `${v} entfernen`, onclick: () => removeQueued(i) }, '×'));
+  });
+  if (queue.length > 0) queueEl.append(h('button', { type: 'button', class: 'btn small', onclick: clearQueue }, 'Alle entfernen'));
+
+  // Bets
+  const imprisoned = session.imprisoned();
+  table.setChips(state.pending, imprisoned);
+  const betList = $('#m-bets');
+  betList.textContent = '';
+  for (const bet of state.pending) {
+    betList.append(h('li', {}, h('span', {}, game.describeBet(bet)),
+      h('span', {}, h('strong', {}, money(bet.amount)),
+        h('button', { type: 'button', class: 'remove', 'aria-label': `${game.describeBet(bet)} entfernen`, onclick: () => setPending(state.pending.filter((b) => betKey(b) !== betKey(bet))) }, '×'))));
+  }
+  for (const bet of imprisoned) {
+    betList.append(h('li', { class: 'prison' }, h('span', {}, `${game.describeBet(bet)} – gefangen (En Prison)`), h('strong', {}, money(bet.amount))));
+  }
+  if (state.pending.length === 0 && imprisoned.length === 0) betList.append(h('li', { class: 'empty-item' }, 'Keine Wetten – Drehen heißt aussetzen.'));
+  $('#m-undo').disabled = undoStack.length === 0 || state.ended;
+  $('#m-clear').disabled = state.pending.length === 0 || state.ended;
+  $('#m-repeat').disabled = state.lastBets.length === 0 || state.ended;
+
+  // History strip and log
+  const strip = $('#m-history');
+  strip.textContent = '';
+  for (const r of records.slice(-30).reverse()) {
+    strip.append(h('span', { class: `num-chip ${colorClass(r.color)}${r.forced ? ' forced' : ''}`, title: `Spin ${r.spin}` }, String(r.number)));
+  }
+  const log = $('#m-log');
+  log.textContent = '';
+  if (records.length > 0) {
+    log.append(h('thead', {}, h('tr', {}, h('th', { class: 'num' }, 'Spin'), h('th', {}, 'Zahl'), h('th', {}, 'Wetten'), h('th', { class: 'num' }, 'Gewinn'), h('th', { class: 'num' }, 'Kontostand'))));
+    const body = h('tbody');
+    for (const r of records.slice(-LOG_ROWS).reverse()) {
+      body.append(h('tr', { class: r.forced ? 'forced' : '' },
+        h('td', { class: 'num' }, int(r.spin)),
+        h('td', {}, h('span', { class: `num-chip ${colorClass(r.color)}${r.forced ? ' forced' : ''}` }, String(r.number))),
+        h('td', {}, r.bets.length ? r.bets.map((o) => `${game.describeBet(o.bet)}: ${money(o.bet.amount)}`).join(', ') : '–'),
+        h('td', { class: `num ${r.payout > 0 ? 'pos' : r.payout < 0 ? 'neg' : ''}` }, r.bets.length ? signedMoney(r.payout) : ''),
+        h('td', { class: 'num' }, money(r.bankroll))));
+    }
+    log.append(body);
+  }
+  $('#m-export-history').disabled = records.length === 0;
+  $('#m-export-summary').disabled = records.length === 0;
+
+  // End of session
+  $('#m-end').hidden = state.ended;
+  for (const el of document.querySelectorAll('#m-table .rt-zone')) el.classList.toggle('disabled', state.ended);
+  renderSummary();
+}
+
+function renderSummary() {
+  const box = $('#m-summary');
+  box.textContent = '';
+  if (!state.ended) return;
+  const staked = records.reduce((sum, r) => sum + r.stake, 0);
+  const forced = records.filter((r) => r.forced).length;
+  box.append(
+    h('div', { class: `notice ${state.endReason === 'bust' ? 'danger' : 'info'}` },
+      state.endReason === 'bust' ? 'Pleite: Der Kontostand liegt unter dem Tischminimum. Die Session ist beendet.' : 'Session beendet.'),
+    h('div', { class: 'kpis' },
+      h('div', { class: 'kpi' }, h('small', {}, 'Endkontostand'), h('strong', {}, money(session.bankroll)), h('span', {}, signedMoney(round2(session.bankroll - state.settings.startBankroll)))),
+      h('div', { class: 'kpi' }, h('small', {}, 'Spins'), h('strong', {}, int(session.spin)), h('span', {}, forced ? `${int(forced)} vorgegeben` : 'ohne Debug')),
+      h('div', { class: 'kpi' }, h('small', {}, 'Höchststand'), h('strong', {}, money(session.peak))),
+      h('div', { class: 'kpi' }, h('small', {}, 'Max. Drawdown'), h('strong', {}, money(session.maxDrawdown))),
+      h('div', { class: 'kpi' }, h('small', {}, 'Gesamteinsatz'), h('strong', {}, money(round2(staked))))),
+    h('p', { class: 'hint' }, `Session ${state.sessionId} · Seed ${state.settings.seed}`),
+    h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', onclick: () => startNew(state.settings, { askFirst: false, newSeed: true }) }, 'Neue Session mit gleichen Einstellungen')),
+  );
+}
+
+// ---------- export ----------
+
+function sessionLogs() {
+  const forced = records.some((r) => r.forced);
+  return [{
+    run: 1,
+    seed: state.settings.seed,
+    mode: forced ? 'debug' : 'manual',
+    spins: records.map((r) => ({
+      spin: r.spin, number: r.number, color: r.color, forced: r.forced, bankroll: r.bankroll,
+      bets: r.bets.map((o) => ({ type: o.bet.type, fields: o.bet.fields, amount: o.bet.amount, payout: o.payout })),
+    })),
+  }];
+}
+
+function exportHistory() {
+  download(csvFileName('verlauf', new Date(state.startedAt), state.settings.seed), historyCsv(state.sessionId, sessionLogs()), 'text/csv');
+}
+
+function exportSummary() {
+  const row = {
+    run: 1,
+    seed: state.settings.seed,
+    spinsPlayed: session.spin,
+    finalBankroll: session.bankroll,
+    maxDrawdown: session.maxDrawdown,
+    endReason: state.endReason ?? 'manual',
+    forcedSpins: session.forcedSpins,
+  };
+  download(csvFileName('zusammenfassung', new Date(state.startedAt), state.settings.seed), summaryCsv(state.sessionId, [row]), 'text/csv');
+}
+
+// ---------- debug queue ----------
+
+function addForced() {
+  const { values, errors } = parseForcedInput($('#m-forced').value, game.parseNumber);
+  $('#m-forced-error').textContent = errors.length
+    ? `Ungültig an diesem Tisch: ${errors.join(', ')}${game.variant === 'european' ? ' (00 gibt es nur amerikanisch)' : ''}`
+    : '';
+  if (values.length === 0) return;
+  session.forced.push(...values);
+  state.queue = session.forced.list();
+  $('#m-forced').value = '';
+  persist();
+  render();
+}
+
+function removeQueued(index) {
+  const list = session.forced.list();
+  list.splice(index, 1);
+  session.forced.clear();
+  session.forced.push(...list);
+  state.queue = list;
+  persist();
+  render();
+}
+
+function clearQueue() {
+  session.forced.clear();
+  state.queue = [];
+  persist();
+  render();
+}
+
+// ---------- settings ----------
+
+function readSettings() {
+  const errors = [];
+  const n = (id, label) => {
+    const v = numberValue($(`#${id}`));
+    if (v === null || Number.isNaN(v)) errors.push(`${label} fehlt oder ist keine Zahl.`);
+    return v;
+  };
+  const settings = {
+    variant: $('#m-variant').value,
+    rule: $('#m-rule').value,
+    startBankroll: n('m-start', 'Startkapital'),
+    min: n('m-min', 'Tischminimum'),
+    max: n('m-max', 'Tischmaximum'),
+    seed: parseSeed($('#m-seed').value) ?? randomSeed(),
+  };
+  if (!errors.length) {
+    if (settings.startBankroll < 0) errors.push('Startkapital muss 0 oder größer sein.');
+    if (!(settings.min > 0)) errors.push('Tischminimum muss größer 0 sein.');
+    if (!(settings.max >= settings.min)) errors.push('Tischmaximum muss mindestens so groß wie das Minimum sein.');
+  }
+  return { settings, errors };
+}
+
+function writeSettings(s) {
+  $('#m-variant').value = s.variant;
+  $('#m-rule').value = s.rule;
+  $('#m-start').value = String(s.startBankroll);
+  $('#m-min').value = String(s.min);
+  $('#m-max').value = String(s.max);
+  $('#m-seed').value = String(s.seed);
+}
+
+function startNew(settings, { askFirst = true, newSeed = false } = {}) {
+  if (askFirst && state && state.played.length > 0 && !state.ended) {
+    if (!window.confirm('Die laufende Session wird verworfen. Vorher exportieren? Abbrechen = zurück zur Session.')) return;
+  }
+  const s = { ...settings, seed: newSeed ? randomSeed() : settings.seed };
+  state = newState(s);
+  writeSettings(s);
+  rebuild();
+  persist();
+  render();
+  toast('Neue Session gestartet');
+}
+
+// ---------- chips ----------
+
+function renderChips() {
+  const bar = $('#m-chips');
+  bar.textContent = '';
+  const colors = { 1: '#8a8f8c', 5: '#c0392b', 10: '#1f5fbf', 25: '#1d7a3e', 100: '#222', 500: '#6b3fa0' };
+  for (const v of CHIP_VALUES) {
+    bar.append(h('button', {
+      type: 'button', class: 'chip-btn', role: 'radio', 'aria-checked': String(chip === v), style: `background:${colors[v]}`,
+      'aria-label': `Jeton ${v}`, onclick: () => setChip(v),
+    }, String(v)));
+  }
+  const custom = h('input', { type: 'number', min: '0.01', step: 'any', placeholder: 'eigener', 'aria-label': 'Eigener Jetonwert', inputmode: 'decimal' });
+  if (!CHIP_VALUES.includes(chip)) custom.value = String(chip);
+  custom.addEventListener('change', () => {
+    const v = numberValue(custom);
+    if (v && v > 0) setChip(v, false);
+  });
+  bar.append(h('label', { class: 'chip-custom' }, custom));
+}
+
+function setChip(value, rerender = true) {
+  chip = value;
+  storage.save(CHIP_KEY, chip);
+  $('#m-form-amount').value = String(chip);
+  if (rerender) renderChips();
+}
+
+// ---------- init ----------
+
+export function initManual() {
+  chip = Number(storage.load(CHIP_KEY, 10)) || 10;
+  const saved = storage.load(STATE_KEY, null);
+  try {
+    if (!saved || saved.version !== 1) throw new Error('no state');
+    state = saved;
+    rebuild();
+  } catch {
+    state = newState(defaultSettings());
+    rebuild();
+  }
+  writeSettings(state.settings);
+  $('#m-form-amount').value = String(chip);
+  renderChips();
+  render();
+
+  $('#m-spin').addEventListener('click', spin);
+  $('#m-spin-mobile').addEventListener('click', spin);
+  $('#m-undo').addEventListener('click', () => {
+    const prev = undoStack.pop();
+    if (prev) setPending(prev, { remember: false });
+  });
+  $('#m-clear').addEventListener('click', () => setPending([]));
+  $('#m-repeat').addEventListener('click', () => setPending(state.lastBets.map((b) => ({ ...b, fields: [...b.fields] }))));
+  $('#m-end').addEventListener('click', () => {
+    state.ended = true;
+    state.endReason = 'manual';
+    persist();
+    render();
+  });
+  $('#m-new').addEventListener('click', () => {
+    const { settings, errors } = readSettings();
+    $('#m-settings-error').textContent = errors.join(' ');
+    if (errors.length) return;
+    startNew(settings);
+  });
+  $('#m-forced-add').addEventListener('click', addForced);
+  $('#m-forced').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addForced();
+    }
+  });
+  $('#m-form-type').addEventListener('change', updateFormHint);
+  $('#m-form-add').addEventListener('click', () => {
+    const type = $('#m-form-type').value;
+    const fields = $('#m-form-fields').value.split(/[\s,;/]+/).filter(Boolean);
+    const amount = numberValue($('#m-form-amount'));
+    if (!amount || amount <= 0) {
+      showError('Einsatz muss größer 0 sein.');
+      return;
+    }
+    addBet({ type, fields }, amount);
+  });
+  $('#m-export-history').addEventListener('click', exportHistory);
+  $('#m-export-summary').addEventListener('click', exportSummary);
+  document.addEventListener('keydown', (e) => {
+    if (document.getElementById('tab-manuell').hidden) return;
+    if (e.key === ' ' && e.target === document.body) {
+      e.preventDefault();
+      spin();
+    }
+  });
+}
