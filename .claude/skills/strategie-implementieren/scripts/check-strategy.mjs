@@ -16,7 +16,7 @@ const HELP = `Prüft eine Strategie mit der Engine des Casino-Simulators.
 
 Optionen:
   --forced "2,2,1,0"   vorgegebene Ergebnisse für das Protokoll (Lauf 1)
-  --spins N            Spins im Protokoll (Standard: Länge von --forced oder 15)
+  --spins N            Spins im Protokoll (Standard: Länge von --forced oder 15, 0 = kein Protokoll)
   --runs N             Läufe der Kurzsimulation (Standard 1000, 0 = keine)
   --sim-spins N        Spins je Lauf in der Kurzsimulation (Standard 200)
   --variant european|american     (Standard european)
@@ -116,7 +116,7 @@ const counted = withRejections((spin, list) => {
 const { values: forced, errors } = parseForcedInput(opts.forced ?? '', game.parseNumber);
 if (errors.length) printError(new Error(`Ungültige Ergebnisse für ${base.variant}: ${errors.join(', ')}`));
 const spins = Number(opts.spins ?? (forced.length || 15));
-try {
+if (spins > 0) try {
   const rejectedBySpin = new Map();
   const protocol = runSimulation({
     ...base, runs: 1, end: { spins }, forced: { values: forced, scope: 'first' }, record: { runs: 1, maxSpins: spins },

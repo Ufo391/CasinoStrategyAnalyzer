@@ -172,3 +172,127 @@ test('datei: JSON Download und Upload', () => {
   assert.throws(() => parseStrategyFile('x.json', '{"code":"x","params":[1]}'), /params/);
   assert.throws(() => parseStrategyFile('x.js', '   '), /leer/);
 });
+
+// ---------- Trinity ----------
+
+/** Gesamteinsatz je Spin (ohne gefangene En-Prison-Einsätze). */
+function stakes(compiled, forced, config = {}) {
+  const r = runSimulation({
+    runs: 1, startBankroll: 100000, limits: { min: 1, max: 100000 }, end: { spins: forced.length },
+    forced: { values: forced }, record: { runs: 1, maxSpins: 1000 }, ...config,
+  }, compiled.factory);
+  return r.logs[0].spins.map((s) => Math.round(s.bets.filter((b) => b.type !== 'en_prison').reduce((a, b) => a + b.amount, 0) * 100) / 100);
+}
+
+/** Zahlen, die eine Wette abdeckt. */
+function coveredBy(bet) {
+  if (bet.type === 'dutzend') return Array.from({ length: 12 }, (_, i) => 12 * (bet.fields[0] - 1) + i + 1);
+  if (bet.type === 'kolonne') return Array.from({ length: 12 }, (_, i) => 3 * i + bet.fields[0]);
+  return bet.fields;
+}
+
+const zeros = (n) => new Array(n).fill(0);
+
+test('trinity: Einsätze aggressiv 1, 1, 3, 3, 9, 9, 27 und vorsichtig 1, 1, 1, 3, 3, 9, 9', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'trinity.js');
+  const big = { startBankroll: 1000, limits: { min: 1, max: 1000 } };
+  assert.deepEqual(stakes(c, zeros(7), big), [10, 10, 30, 30, 90, 90, 270], 'aggressiv; Modus bleibt im Zyklus, auch unter der Schwelle');
+  assert.deepEqual(stakes(c, zeros(7), { ...big, params: { cautiousBelowPercent: 101 } }), [10, 10, 10, 30, 30, 90, 90], 'vorsichtig');
+  assert.deepEqual(stakes(c, zeros(3), { ...big, baseBet: 5 }), [5, 5, 15]);
+});
+
+test('trinity: Zyklusergebnis bei Gewinn in Runde n (aggressiv ≥ +1 B, vorsichtig ≥ 0)', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'trinity.js');
+  const expected = {
+    aggressive: [20, 10, 40, 10, 100, 10, 280, 10],
+    cautious: [20, 10, 0, 30, 0, 90, 0, 270],
+  };
+  for (const [mode, profits] of Object.entries(expected)) {
+    const params = { cautiousBelowPercent: mode === 'cautious' ? 1000 : 0 };
+    const cfg = { runs: 1, startBankroll: 100000, limits: { min: 1, max: 100000 }, params, record: { runs: 1, maxSpins: 100 } };
+    // Erster Durchlauf nur mit Verlusten: zeigt, welche Zahlen in Runde n gesetzt sind.
+    const probe = runSimulation({ ...cfg, end: { spins: 8 }, forced: { values: zeros(8) } }, c.factory).logs[0].spins;
+    for (let n = 1; n <= 8; n++) {
+      const hit = coveredBy(probe[n - 1].bets[0])[0];
+      const r = runSimulation({ ...cfg, end: { spins: n + 1 }, forced: { values: [...zeros(n - 1), hit, 0] } }, c.factory).logs[0].spins;
+      assert.equal(r[n - 1].bankroll - 100000, profits[n - 1], `${mode}: Gewinn in Runde ${n}`);
+      assert.equal(Math.round(r[n].bets.reduce((a, b) => a + b.amount, 0)), 10, `${mode}: nach dem Gewinn neuer Zyklus mit B`);
+    }
+  }
+});
+
+test('trinity: Modus wird zu Beginn jedes Zyklus neu bestimmt', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'trinity.js');
+  const cfg = { runs: 1, startBankroll: 1000, limits: { min: 1, max: 1000 }, params: { cautiousBelowPercent: 101 }, record: { runs: 1, maxSpins: 10 } };
+  const first = runSimulation({ ...cfg, end: { spins: 1 }, forced: { values: [0] } }, c.factory).logs[0].spins[0];
+  const hit = coveredBy(first.bets[0])[0];
+  // 1000 < 1010 → vorsichtig; Gewinn in Runde 1 → 1020 ≥ 1010 → nächster Zyklus aggressiv
+  assert.deepEqual(stakes(c, [hit, 0, 0, 0], { ...cfg, startBankroll: 1000 }), [10, 10, 10, 30]);
+});
+
+test('trinity: jede Runde zahlt genau 2:1 auf 12 Zahlen aus 1–36', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'trinity.js');
+  for (const limits of [{ min: 1, max: 1000 }, { min: 1, max: 50 }, { min: 0.5, max: 25 }]) {
+    const r = runSimulation({
+      runs: 6, seed: 7, startBankroll: 5000, limits, end: { spins: 300 }, record: { runs: 6, maxSpins: 2000 },
+    }, c.factory);
+    let checked = 0;
+    for (const log of r.logs) {
+      for (const s of log.spins) {
+        if (s.bets.length === 0) continue;
+        const stake = s.bets.reduce((a, b) => a + b.amount, 0);
+        const numbers = s.bets.flatMap(coveredBy);
+        assert.equal(numbers.length, 12, 'zwölf Zahlen');
+        assert.equal(new Set(numbers).size, 12, 'keine Zahl doppelt');
+        assert.ok(numbers.every((n) => Number.isInteger(n) && n >= 1 && n <= 36), 'nur 1–36, nie 0 oder 00');
+        for (const b of s.bets) {
+          assert.close(b.amount, (stake * coveredBy(b).length) / 12, 1e-9, 'Betrag proportional zu den Zahlen');
+          assert.equal(Math.round(b.amount * 100), b.amount * 100, 'Betrag in Cent');
+          assert.ok(b.amount >= limits.min && b.amount <= limits.max, `Tischlimit ${b.amount}`);
+        }
+        const payout = s.bets.reduce((a, b) => a + b.payout, 0);
+        const expected = numbers.includes(s.number) ? 2 * stake : -stake;
+        assert.close(payout, expected, 1e-6, `Auszahlung Spin ${s.spin}`);
+        checked += 1;
+      }
+    }
+    assert.ok(checked > 500, `genug Runden geprüft (${checked})`);
+  }
+});
+
+test('trinity: Tischmaximum je Einzelwette, Rest setzen', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'trinity.js');
+  // 810 passt auch als 12 Pleins (67,50) nicht unter 50 → neuer Zyklus mit 10
+  assert.deepEqual(stakes(c, zeros(10), { startBankroll: 5000, limits: { min: 1, max: 50 } }), [10, 10, 30, 30, 90, 90, 270, 270, 10, 10]);
+  // 100 Startkapital: nach 10, 10, 30, 30 bleibt 20 → Rest setzen, danach pleite
+  const r = runSimulation({ runs: 1, startBankroll: 100, end: { spins: 10 }, forced: { values: zeros(10) }, record: { runs: 1, maxSpins: 20 } }, c.factory);
+  assert.deepEqual(r.logs[0].spins.map((s) => s.bets.reduce((a, b) => a + b.amount, 0)), [10, 10, 30, 30, 20]);
+  assert.equal(r.runs.reasons[0], 0, 'Pleite');
+});
+
+test('trinity: Platzierung zufällig, fest vorgebbar und reproduzierbar', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'trinity.js');
+  const types = (placement, seed = 3) => {
+    const r = runSimulation({ runs: 3, seed, end: { spins: 200 }, params: { placement }, record: { runs: 3, maxSpins: 600 } }, c.factory);
+    return r.logs.flatMap((l) => l.spins.map((s) => s.bets.map((b) => b.type).sort().join('+')));
+  };
+  const random = types('zufall');
+  assert.ok(random.some((t) => t === 'dutzend') && random.some((t) => t === 'kolonne') && random.some((t) => !['dutzend', 'kolonne', ''].includes(t)), 'alle Arten kommen vor');
+  assert.ok(types('dutzend').filter(Boolean).every((t) => t === 'dutzend'));
+  assert.ok(types('kolonne').filter(Boolean).every((t) => t === 'kolonne'));
+  assert.ok(types('verteilt').filter(Boolean).every((t) => !t.includes('dutzend') && !t.includes('kolonne')));
+  assert.deepEqual(types('zufall'), random, 'gleicher Seed, gleiche Platzierung');
+  assert.notEqual(types('zufall', 4).join(), random.join(), 'anderer Seed, andere Platzierung');
+  assert.deepEqual(c.meta.paramOptions.placement, ['zufall', 'dutzend', 'kolonne', 'verteilt']);
+  assert.equal(c.meta.paramLabels.cautiousBelowPercent, 'Vorsichtig unter % des Startkapitals');
+});
+
+test('loader: paramLabels und paramOptions werden geprüft', () => {
+  const ok = compileStrategy('export default { name: "x", params: { a: "r" }, paramLabels: { a: "A" }, paramOptions: { a: ["r", "s"] }, nextBets() { return []; } }');
+  assert.deepEqual(ok.meta.paramLabels, { a: 'A' });
+  assert.deepEqual(ok.meta.paramOptions, { a: ['r', 's'] });
+  assert.deepEqual(compileStrategy('export default { name: "x", nextBets() { return []; } }').meta.paramOptions, {});
+  assert.throws(() => compileStrategy('export default { name: "x", paramLabels: { a: 1 }, nextBets() {} }'), /paramLabels/);
+  assert.throws(() => compileStrategy('export default { name: "x", paramOptions: { a: "r" }, nextBets() {} }'), /paramOptions/);
+  assert.throws(() => compileStrategy('export default { name: "x", paramOptions: { a: [] }, nextBets() {} }'), /paramOptions/);
+});

@@ -10,7 +10,7 @@ Casinospiele im Schnelldurchlauf simulieren und Einsatzstrategien anhand ihres E
 - **Debug:** Nächste Ergebnisse vorgeben, z. B. `31, 0, 00`, um Gewinn- und Grenzfälle gezielt zu prüfen.
 - **Einzellauf:** Kontostand eines beliebigen Laufs als Chart über die Spins.
 - **Einstellungen:** Hintergrundmusik per YouTube-Link, Soundeffekte (Jeton setzen/entfernen, Gewinn, Verlust), eigene Jetons mit Aktiv-Schalter.
-- **Strategien:** Als JavaScript im Browser schreiben, prüfen, speichern, als `.js` oder `.json` herunter- und wieder hochladen. Mitgeliefert: Flat, Martingale, D'Alembert, Fibonacci und eine Vorlage.
+- **Strategien:** Als JavaScript im Browser schreiben, prüfen, speichern, als `.js` oder `.json` herunter- und wieder hochladen. Mitgeliefert: Flat, Martingale, D'Alembert, Fibonacci, Trinity und eine Vorlage.
 
 ## Lokal starten
 ```sh

@@ -111,16 +111,24 @@ function renderParams() {
   $('#sim-strategy-desc').classList.toggle('field-error', Boolean(s && s.error));
   if (!s) return;
   const params = store.effectiveParams(s);
+  const labels = s.paramLabels ?? {};
+  const choices = s.paramOptions ?? {};
   for (const [key, value] of Object.entries(params)) {
     if (key === 'baseBet') continue;
+    const label = labels[key] ?? key;
     let input;
     if (typeof value === 'boolean') {
       input = h('input', { type: 'checkbox', 'data-param': key, 'data-kind': 'boolean' });
       input.checked = value;
-      container.append(h('label', { class: 'check' }, input, key));
+      container.append(h('label', { class: 'check', title: key }, input, label));
       continue;
     }
-    if (key === 'betType' && typeof value === 'string') {
+    if (Array.isArray(choices[key]) && (typeof value === 'string' || typeof value === 'number')) {
+      const kind = typeof value === 'number' ? 'number' : 'string';
+      const list = choices[key].some((o) => o === value) ? choices[key] : [...choices[key], value];
+      input = h('select', { 'data-param': key, 'data-kind': kind },
+        list.map((o) => h('option', { value: String(o), selected: o === value }, String(o))));
+    } else if (key === 'betType' && typeof value === 'string') {
       input = h('select', { 'data-param': key, 'data-kind': 'string' },
         EVEN_CHANCES.map((t) => h('option', { value: t, selected: t === value }, t)));
       if (!EVEN_CHANCES.includes(value)) input.append(h('option', { value, selected: true }, value));
@@ -131,7 +139,7 @@ function renderParams() {
     } else {
       input = h('input', { type: 'text', value: JSON.stringify(value), 'data-param': key, 'data-kind': 'json' });
     }
-    container.append(h('label', {}, key, input));
+    container.append(h('label', { title: key }, label, input));
   }
   if (container.children.length === 0) container.append(h('p', { class: 'hint' }, 'Keine weiteren Parameter.'));
 }

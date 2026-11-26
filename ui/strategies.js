@@ -90,6 +90,8 @@ function applyCheck(item, result) {
     item.name = result.meta.name;
     item.description = result.meta.description;
     item.defaults = result.meta.params;
+    item.paramLabels = result.meta.paramLabels ?? {};
+    item.paramOptions = result.meta.paramOptions ?? {};
     item.error = null;
   } else {
     item.error = result.error;

@@ -8,11 +8,15 @@ export default {
   name: "Martingale",                          // Pflicht
   description: "Verdoppelt nach Verlust",       // optional
   params: { baseBet: 10, betType: "rot" },     // optional, in der Oberfläche änderbar
+  paramLabels: { betType: "Wettart" },         // optional, Beschriftung im Formular
+  paramOptions: { betType: ["rot", "schwarz"] }, // optional, Auswahlliste im Formular
   init(ctx) {},                                // optional, bei Lauf-Start
   nextBets(ctx) -> [{ type, fields, amount }], // Pflicht: Wetten für den nächsten Spin
   onResult(ctx, result) {}                     // optional, nach jedem Spin
 };
 ```
+
+`paramLabels` gibt Parametern eine lesbare Beschriftung im Simulationsformular (sonst steht dort der Name aus `params`). `paramOptions` macht aus einem Parameter eine Auswahlliste; der Wert aus `params` ist die Vorauswahl.
 
 Erlaubte Formen des Codes: `export default { ... }` (empfohlen, wie die mitgelieferten Dateien), `return { ... }` oder nur das Objekt `{ ... }`. `export default` darf auch eine Funktion sein, die das Objekt zurückgibt.
 
@@ -62,7 +66,7 @@ Eine Wette ist `{ type, fields, amount }`. `type` ist ein Code aus [SPIELE.md](S
 - Fehler in `init`, `nextBets` oder `onResult` brechen die Simulation ab. Die Oberfläche zeigt Meldung, Zeile, Lauf und Spin.
 
 ## Mitgelieferte Beispiele
-Alle setzen auf eine einfache Chance (`betType`, Standard `rot`) und setzen höchstens das verfügbare Guthaben.
+Flat, Martingale, D'Alembert und Fibonacci setzen auf eine einfache Chance (`betType`, Standard `rot`). Alle setzen höchstens das verfügbare Guthaben.
 
 | Datei | Strategie |
 |---|---|
@@ -70,9 +74,20 @@ Alle setzen auf eine einfache Chance (`betType`, Standard `rot`) und setzen höc
 | `martingale.js` | Einsatz verdoppeln nach Verlust, nach Gewinn zurück zum Basiseinsatz. Über dem Tischmaximum beginnt die Reihe neu. |
 | `dalembert.js` | Einsatz um eine Einheit (= Basiseinsatz) erhöhen nach Verlust, verringern nach Gewinn |
 | `fibonacci.js` | Einsatz nach Fibonacci-Folge: nach Verlust einen Schritt vor, nach Gewinn zwei zurück |
+| `trinity.js` | Martingale-Variante auf 2:1-Wetten, siehe unten |
 | `custom-example.js` | Vorlage, die alle Felder zeigt: nach X gleichen Farben auf die Gegenfarbe, dazu das am längsten fehlende Dutzend |
 
 Bei En Prison zählt ein gefangener Einsatz für die Progressionen weder als Gewinn noch als Verlust.
+
+### Trinity
+- **Wetten:** immer genau 12 Zahlen aus 1–36 (nie 0 oder 00), so verteilt, dass jeder Treffer 2:1 auf den Rundeneinsatz zahlt. Die Platzierung ist zufällig, aber aus dem Seed des Laufs abgeleitet und damit reproduzierbar: Dutzend, Kolonne oder eine Mischung aus Plein, Split, Street, Corner und Sixline. Jede Wette bekommt Rundeneinsatz × (ihre Zahlen / 12). Gewählt werden nur Aufteilungen, bei denen jeder Betrag in Cent aufgeht und im Tischlimit liegt.
+- **Zyklus:** beginnt mit dem Basiseinsatz B und endet mit dem ersten Gewinn. Jede Stufe wird zweimal gespielt, dann verdreifacht.
+  - aggressiv: B, B, 3B, 3B, 9B, 9B, 27B … – ein Gewinn bringt über den Zyklus mindestens +1 B.
+  - vorsichtig: B, B, B, 3B, 3B, 9B, 9B … – ein Gewinn bringt über den Zyklus mindestens ±0.
+- **Modus:** zu Beginn jedes Zyklus. Liegt der Kontostand unter `cautiousBelowPercent` % des Startkapitals (Standard 100), wird der Zyklus vorsichtig gespielt, sonst aggressiv. 0 = immer aggressiv, ein sehr hoher Wert = immer vorsichtig.
+- **Guthaben reicht nicht:** Der Rest wird gesetzt (Rest auf ein Vielfaches von 12 Cent abgerundet, falls er sich sonst nicht exakt aufteilen lässt).
+- **Tischmaximum:** gilt je Einzelwette. Große Einsätze werden fein verteilt (bis zu 12 Pleins). Passt selbst das nicht mehr unter das Maximum, endet der Zyklus und es geht mit B weiter.
+- **Platzierung** (`placement`): `zufall` (Standard), `dutzend`, `kolonne` oder `verteilt`. Eine feste Vorgabe, die nicht ins Tischlimit passt, weicht auf die übrigen Arten aus.
 
 ## Verwaltung im Browser
 - **Speichern:** Eigene Strategien werden im localStorage abgelegt. Mitgelieferte Strategien sind schreibgeschützt; Speichern legt eine Kopie an.

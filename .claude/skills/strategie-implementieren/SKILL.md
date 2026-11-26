@@ -43,7 +43,8 @@ export default {
 
 Worauf es ankommt und warum:
 - **Kommentare deutsch, Bezeichner englisch.** Nutzer lesen den Code im Editor der App; die Code-Konvention des Repos ist Englisch.
-- **Stellschrauben in `params`.** Sie erscheinen als Felder im Simulationsformular, so lassen sich Varianten testen, ohne Code zu ändern. `baseBet` kommt aus dem Feld „Basiseinsatz“.
+- **Stellschrauben in `params`.** Sie erscheinen als Felder im Simulationsformular, so lassen sich Varianten testen, ohne Code zu ändern. `baseBet` kommt aus dem Feld „Basiseinsatz“. Mit `paramLabels` (deutsche Beschriftung) und `paramOptions` (Auswahlliste) wird das Formular verständlich – nutze beides für Parameter mit sprechenden Namen oder festen Werten.
+- **Zufall bei der Platzierung** (z. B. zufällige Felder): eigenen Generator aus `ctx.seed` bauen (Beispiel: `strategies/trinity.js`), nie `Math.random`.
 - **Zustand nur in `ctx.state`, in `init` anlegen.** Jeder Lauf beginnt frisch; Zustand außerhalb würde Läufe vermischen.
 - **Kein `Math.random`, keine Uhrzeit.** Zufall kommt nur aus dem Seed, sonst sind Läufe nicht reproduzierbar (die Engine wirft bei `Math.random` einen Fehler).
 - **Nie mehr als `ctx.available` setzen**, `ctx.limits.min` und `ctx.limits.max` beachten. Abgelehnte Wetten verpuffen; setzt eine Strategie dauerhaft zu hoch, läuft der Lauf bis zur Sicherheitsgrenze, ohne dass etwas passiert.
@@ -54,7 +55,7 @@ Worauf es ankommt und warum:
 ```sh
 node .claude/skills/strategie-implementieren/scripts/check-strategy.mjs strategies/<datei>.js --forced "2,2,2,1"
 ```
-Das Skript lädt die Strategie wie die App, spielt die vorgegebenen Ergebnisse und zeigt je Spin Zahl, Wetten, Gewinn, Kontostand und abgelehnte Wetten. Danach folgt eine kurze Simulation (1.000 Läufe × 200 Spins) mit Kennzahlen, Ende-Gründen und Warnungen. Weitere Optionen: `--help`.
+Mit `--spins 0` entfällt das Protokoll (nur Kurzsimulation). Das Skript lädt die Strategie wie die App, spielt die vorgegebenen Ergebnisse und zeigt je Spin Zahl, Wetten, Gewinn, Kontostand und abgelehnte Wetten. Danach folgt eine kurze Simulation (1.000 Läufe × 200 Spins) mit Kennzahlen, Ende-Gründen und Warnungen. Weitere Optionen: `--help`.
 
 Wähle die Folgen so, dass jeder Zweig der Regeln vorkommt: Verlustserie, Gewinn, Reset, Tischmaximum (`--max 50`), knappes Guthaben (`--bankroll 60`), Null (`--forced "0,…"`, mit `--rule la_partage` oder `--rule en_prison`). Rechne die erwarteten Einsätze vorher von Hand aus und vergleiche. Weicht etwas ab, korrigiere die Strategie – oder kläre mit dem Nutzer, falls die Regel selbst unklar war.
 
