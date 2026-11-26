@@ -207,9 +207,22 @@
             <div><small>Gewinn</small><strong id="m-profit">–</strong></div>
           </div>
           <div class="chip-bar" id="m-chips" role="radiogroup" aria-label="Jetonwert"></div>
+          <div class="volume-row" role="group" aria-label="Lautstärke">
+            <div class="volume" data-volume-row="sound">
+              <input type="checkbox" id="m-sound" data-sound-enabled checked aria-label="Soundeffekte an oder aus" title="Soundeffekte an oder aus">
+              <label for="m-sound-volume">Effekte</label>
+              <input type="range" id="m-sound-volume" min="0" max="100" step="1" data-volume="sound">
+              <output for="m-sound-volume" data-volume-out="sound"></output>
+            </div>
+            <div class="volume" data-music-only hidden>
+              <button type="button" class="icon-btn small" data-music-toggle aria-pressed="false" aria-label="Musik abspielen" title="Musik abspielen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" fill="currentColor"/><circle cx="17" cy="16" r="3" fill="currentColor"/></svg></button>
+              <label for="m-music-volume">Musik</label>
+              <input type="range" id="m-music-volume" min="0" max="100" step="1" data-volume="music">
+              <output for="m-music-volume" data-volume-out="music"></output>
+            </div>
+          </div>
           <div class="table-tools">
             <label class="check"><input type="checkbox" id="m-remove-mode"> Antippen entfernt Jetons</label>
-            <label class="check"><input type="checkbox" id="m-sound" checked> Ton</label>
             <span class="hint" id="m-hover-info"></span>
           </div>
           <div id="m-table" class="roulette-table"></div>
@@ -375,7 +388,8 @@
         </div>
         <p class="meta-line" id="set-music-status"></p>
         <p class="hint" id="set-music-hint"></p>
-        <label>Lautstärke <input type="range" id="set-music-volume" min="0" max="100" step="1"></label>
+        <label for="set-music-volume">Lautstärke Musik</label>
+        <div class="volume"><input type="range" id="set-music-volume" min="0" max="100" step="1" data-volume="music"><output for="set-music-volume" data-volume-out="music"></output></div>
         <label class="check"><input type="checkbox" id="set-music-video"> Video anzeigen</label>
         <label class="check"><input type="checkbox" id="set-music-resume"> Nach dem Neuladen beim ersten Klick weiterspielen</label>
         <details>
@@ -391,8 +405,10 @@
 
       <div class="card">
         <h2>Soundeffekte</h2>
-        <label class="check"><input type="checkbox" id="set-sound-enabled"> Gewinn- und Verlust-Sound im manuellen Modus</label>
-        <label>Lautstärke <input type="range" id="set-sound-volume" min="0" max="100" step="1"></label>
+        <label class="check"><input type="checkbox" id="set-sound-enabled" data-sound-enabled> Gewinn- und Verlust-Sound im manuellen Modus</label>
+        <label for="set-sound-volume">Lautstärke Soundeffekte</label>
+        <div class="volume" data-volume-row="sound"><input type="range" id="set-sound-volume" min="0" max="100" step="1" data-volume="sound"><output for="set-sound-volume" data-volume-out="sound"></output></div>
+        <p class="hint">Beim Loslassen des Reglers ertönt eine Hörprobe. Beide Regler gibt es auch direkt im manuellen Modus über dem Tisch.</p>
         <div class="actions">
           <button type="button" class="btn" id="set-sound-win">Gewinn anhören</button>
           <button type="button" class="btn" id="set-sound-loss">Verlust anhören</button>
@@ -419,7 +435,7 @@
       <h3>Einzellauf</h3>
       <p>Unter dem Ergebnis einer Simulation zeigt „Einzellauf“ den Kontostand eines Laufs über alle Spins. Laufnummer eingeben oder „Bester“, „Schlechtester“ bzw. „Größter Drawdown“ wählen. Mit der Maus (oder den Pfeiltasten) zeigt der Chart jeden Spin.</p>
       <h3>Einstellungen</h3>
-      <p>Über das Zahnrad oben: YouTube-Link für Hintergrundmusik, Lautstärke, Gewinn- und Verlust-Sounds. Das Notensymbol oben schaltet die Musik an und aus.</p>
+      <p>Über das Zahnrad oben: YouTube-Link für Hintergrundmusik, Lautstärke, Gewinn- und Verlust-Sounds. Das Notensymbol oben schaltet die Musik an und aus. Im manuellen Modus stehen über dem Tisch Regler für die Lautstärke der Soundeffekte und der Musik.</p>
       <h3>Debug</h3>
       <p>Im Debug-Bereich lässt sich das nächste Ergebnis festlegen, z. B. <code>31</code>, oder eine Folge wie <code>31, 0, 00</code>. Jeder Wert gilt für genau einen Spin. Solche Spins sind deutlich markiert und im Export gekennzeichnet.</p>
       <h3>Strategien</h3>

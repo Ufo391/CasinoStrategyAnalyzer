@@ -317,6 +317,14 @@ table.data tbody tr:hover td { background: var(--surface-2); }
 .chip-btn[aria-checked="true"] { outline: 3px solid var(--focus); outline-offset: 2px; transform: translateY(-2px); }
 .chip-custom { width: 90px; }
 .chip-custom input { padding: 6px 8px; }
+.volume-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 16px; margin-bottom: 8px; }
+.volume { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600; min-width: 0; }
+.volume label { flex-direction: row; font-weight: 600; margin: 0; min-width: 52px; }
+.volume input[type="range"] { flex: 1; min-width: 60px; margin: 0; }
+.volume output { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 500; }
+.volume.off input[type="range"], .volume.off output { opacity: 0.45; }
+.icon-btn.small { width: 30px; height: 30px; flex: none; }
+.icon-btn.small svg { width: 16px; height: 16px; }
 .table-tools { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; min-height: 24px; }
 .roulette-table { width: 100%; max-width: 480px; margin: 0 auto; touch-action: manipulation; }
 .roulette-table svg { width: 100%; height: auto; display: block; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -426,6 +434,7 @@ table.data tbody tr:hover td { background: var(--surface-2); }
 .settings-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); max-width: 820px; }
 .settings-grid .card { margin-bottom: 0; }
 .settings-grid label { margin-top: 10px; }
+.settings-grid .volume { margin-top: 4px; }
 .settings-grid ul.hint { padding-left: 18px; margin: 0; display: grid; gap: 4px; }
 input[type="range"] { width: 100%; accent-color: var(--accent); }
 h4 { font-size: 0.9rem; margin: 14px 0 6px; color: var(--muted); }

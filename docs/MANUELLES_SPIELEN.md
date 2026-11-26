@@ -8,7 +8,8 @@ Zwei Funktionen für die Entwicklung: selbst spielen, um Strategien zu erarbeite
 - Mehrere Wetten pro Spin sind möglich. Wiederholtes Tippen auf dieselbe Stelle erhöht den Einsatz.
 - Nach dem Drehen werden Auszahlungen und Kontostand angezeigt.
 - Der Verlauf wird mitgeschrieben, als Chart des Kontostands angezeigt und kann als CSV exportiert werden (siehe [EXPORT.md](EXPORT.md)).
-- Nach jedem Spin ertönt ein kurzer Sound: aufsteigend bei Gewinn (Summe des Spins im Plus), absteigend bei Verlust, still bei ±0. Abschaltbar über „Ton“ am Tisch oder in den Einstellungen (siehe [EINSTELLUNGEN.md](EINSTELLUNGEN.md)).
+- Nach jedem Spin ertönt ein kurzer Sound: aufsteigend bei Gewinn (Summe des Spins im Plus), absteigend bei Verlust, still bei ±0.
+- Über dem Tisch stehen Regler für die Lautstärke der Soundeffekte (mit An/Aus) und der Hintergrundmusik (sobald ein YouTube-Link gesetzt ist, mit Abspielen/Pause). Sie sind mit den Reglern in den Einstellungen verbunden (siehe [EINSTELLUNGEN.md](EINSTELLUNGEN.md)).
 - Der Nutzer kann die Session jederzeit beenden. Fällt das verfügbare Guthaben unter das Tischminimum, endet die Session automatisch (Pleite).
 - Die Session bleibt beim Neuladen der Seite erhalten.
 

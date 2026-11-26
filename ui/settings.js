@@ -1,5 +1,5 @@
 // Settings tab: background music (YouTube), sound effects, info about stored data.
-import { $, toast } from './dom.js';
+import { $, $$, toast } from './dom.js';
 import * as settings from './settings-store.js';
 import * as music from './music.js';
 import * as sound from './sound.js';
@@ -34,24 +34,56 @@ function renderMusic(status) {
   $('#set-music-clear').disabled = !has;
   $('#music-dock-title').textContent = status.title || 'Musik';
 
-  const headerButton = $('#music-toggle');
-  headerButton.hidden = !has;
-  headerButton.setAttribute('aria-pressed', String(playing));
-  headerButton.setAttribute('aria-label', playing ? 'Musik pausieren' : 'Musik abspielen');
-  headerButton.title = status.title ? `${playing ? 'Pause' : 'Abspielen'}: ${status.title}` : (playing ? 'Musik pausieren' : 'Musik abspielen');
-  headerButton.classList.toggle('active', playing);
+  for (const button of [$('#music-toggle'), ...$$('[data-music-toggle]')]) {
+    if (button.id === 'music-toggle') button.hidden = !has;
+    button.setAttribute('aria-pressed', String(playing));
+    button.setAttribute('aria-label', playing ? 'Musik pausieren' : 'Musik abspielen');
+    button.title = status.title ? `${playing ? 'Pause' : 'Abspielen'}: ${status.title}` : (playing ? 'Musik pausieren' : 'Musik abspielen');
+    button.classList.toggle('active', playing);
+  }
+  for (const row of $$('[data-music-only]')) row.hidden = !has;
   updateDock();
+}
+
+/** Keeps all volume sliders, their % display and the sound switches in sync with the stored settings. */
+function syncAudioControls(s) {
+  const soundPercent = Math.round(s.soundVolume * 100);
+  for (const el of $$('[data-volume="sound"]')) el.value = String(soundPercent);
+  for (const el of $$('[data-volume="music"]')) el.value = String(s.musicVolume);
+  for (const el of $$('[data-volume-out="sound"]')) el.textContent = soundPercent === 0 ? 'stumm' : `${soundPercent} %`;
+  for (const el of $$('[data-volume-out="music"]')) el.textContent = s.musicVolume === 0 ? 'stumm' : `${s.musicVolume} %`;
+  for (const el of $$('[data-sound-enabled]')) el.checked = s.soundEnabled;
+  for (const row of $$('[data-volume-row="sound"]')) row.classList.toggle('off', !s.soundEnabled);
+}
+
+function bindAudioControls() {
+  for (const el of $$('[data-volume="sound"]')) {
+    el.setAttribute('aria-label', 'Lautstärke Soundeffekte');
+    el.addEventListener('input', () => settings.set({ soundVolume: Number(el.value) / 100 }));
+    // Short preview when the slider is released, so the level can be judged.
+    el.addEventListener('change', () => {
+      sound.unlock();
+      sound.playWin();
+    });
+  }
+  for (const el of $$('[data-volume="music"]')) {
+    el.setAttribute('aria-label', 'Lautstärke Musik');
+    el.addEventListener('input', () => music.setVolume(Number(el.value)));
+  }
+  for (const el of $$('[data-sound-enabled]')) {
+    el.addEventListener('change', () => settings.set({ soundEnabled: el.checked }));
+  }
+  for (const el of $$('[data-music-toggle]')) el.addEventListener('click', () => music.toggle());
+  settings.subscribe(syncAudioControls);
+  syncAudioControls(settings.get());
 }
 
 export function initSettings() {
   const s = settings.get();
   $('#set-music-url').value = s.musicUrl;
-  $('#set-music-volume').value = String(s.musicVolume);
   $('#set-music-video').checked = s.musicShowVideo;
   $('#set-music-resume').checked = s.musicResume;
-  $('#set-sound-enabled').checked = s.soundEnabled;
-  $('#set-sound-volume').value = String(Math.round(s.soundVolume * 100));
-  $('#m-sound').checked = s.soundEnabled;
+  bindAudioControls();
 
   music.initMusic();
   music.subscribe(renderMusic);
@@ -78,7 +110,6 @@ export function initSettings() {
     $('#set-music-url').value = '';
     toast('Musik entfernt');
   });
-  $('#set-music-volume').addEventListener('input', (e) => music.setVolume(Number(e.target.value)));
   $('#set-music-video').addEventListener('change', (e) => {
     settings.set({ musicShowVideo: e.target.checked });
     updateDock();
@@ -90,14 +121,6 @@ export function initSettings() {
   });
   $('#set-music-resume').addEventListener('change', (e) => settings.set({ musicResume: e.target.checked }));
 
-  const setSound = (enabled) => {
-    settings.set({ soundEnabled: enabled });
-    $('#set-sound-enabled').checked = enabled;
-    $('#m-sound').checked = enabled;
-  };
-  $('#set-sound-enabled').addEventListener('change', (e) => setSound(e.target.checked));
-  $('#m-sound').addEventListener('change', (e) => setSound(e.target.checked));
-  $('#set-sound-volume').addEventListener('input', (e) => settings.set({ soundVolume: Number(e.target.value) / 100 }));
   $('#set-sound-win').addEventListener('click', () => {
     sound.unlock();
     sound.playWin();

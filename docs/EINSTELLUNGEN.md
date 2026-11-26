@@ -16,8 +16,13 @@ Erreichbar über das Zahnrad oben rechts (`#einstellungen`). Alle Werte werden i
 ## Soundeffekte
 - Kurze Sounds im manuellen Modus nach jedem Spin: aufsteigendes Dur-Arpeggio bei Gewinn, zwei fallende gedämpfte Töne bei Verlust, nichts bei ±0.
 - Maßgeblich ist die Summe aller Wetten des Spins (`payout`).
-- Erzeugt mit der Web Audio API, ohne Audiodateien. Lautstärke einstellbar, Probehören möglich.
-- Schalter „Ton“ direkt am Tisch und in den Einstellungen (beide gleich).
+- Erzeugt mit der Web Audio API, ohne Audiodateien. Probehören über „Gewinn anhören“ und „Verlust anhören“.
+
+## Lautstärke
+- Zwei getrennte Regler (0–100 %, 0 = stumm): **Soundeffekte** und **Musik**. Die Werte werden gespeichert.
+- Beide Regler gibt es in den Einstellungen und direkt im manuellen Modus über dem Tisch. Alle Regler zeigen denselben Wert; eine Änderung an einer Stelle gilt überall.
+- Am Tisch schaltet das Häkchen vor „Effekte“ die Soundeffekte an oder aus. Der Musik-Regler erscheint dort, sobald ein YouTube-Link gesetzt ist, mit einer Taste für Abspielen/Pause.
+- Beim Loslassen des Effekt-Reglers ertönt eine kurze Hörprobe. Die Musik-Lautstärke ändert sich sofort beim Ziehen.
 
 ## Daten im Browser
 Alles, was gespeichert oder hochgeladen wird, bleibt im Browser auf dem Gerät: eigene Strategien, Parameter, Einstellungen, Vergleichsliste, manuelle Session. Es wird nichts an GitHub oder einen anderen Server geschickt. GitHub Pages liefert nur die Dateien der Seite aus und kann nichts entgegennehmen. Details in [ARCHITEKTUR.md](ARCHITEKTUR.md).
