@@ -9,3 +9,4 @@ import './docs.test.js';
 import './youtube.test.js';
 import './chips.test.js';
 import './optimizer.test.js';
+import './trinity-formel.test.js';

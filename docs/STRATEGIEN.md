@@ -109,6 +109,7 @@ Bei En Prison zählt ein gefangener Einsatz für die Progressionen weder als Gew
 - **Guthaben reicht nicht:** Der Rest wird gesetzt (Rest auf ein Vielfaches von 12 Cent abgerundet, falls er sich sonst nicht exakt aufteilen lässt).
 - **Tischmaximum:** gilt je Einzelwette. Große Einsätze werden fein verteilt (bis zu 12 Pleins). Passt selbst das nicht mehr unter das Maximum, endet der Zyklus und es geht mit B weiter.
 - **Platzierung** (`placement`): `zufall` (Standard), `dutzend`, `kolonne` oder `verteilt`. Eine feste Vorgabe, die nicht ins Tischlimit passt, weicht auf die übrigen Arten aus.
+- **Andere Felder:** Wie sich Stufen und Faktor für 5:1, Plein oder jede andere Auszahlung herleiten lassen (jede Stufe k-mal, dann ×(k + 1)), steht in [TRINITY_ALLGEMEIN.md](TRINITY_ALLGEMEIN.md).
 
 ### Weitere bekannte Systeme
 Alle mit den üblichen Regeln; Abweichungen und Grenzfälle stehen auch als Kommentar im Code.

@@ -12,6 +12,7 @@ Jedes Thema hat eine eigene Datei. Alles, was zur Weiterentwicklung nötig ist, 
 | [MANUELLES_SPIELEN.md](MANUELLES_SPIELEN.md) | Manueller Modus und Debug-Modus mit festgelegtem Ergebnis |
 | [EXPORT.md](EXPORT.md) | CSV-Format für Verlauf, Lauf-Zusammenfassung und Optimierung |
 | [EINSTELLUNGEN.md](EINSTELLUNGEN.md) | Hintergrundmusik (YouTube), Soundeffekte, Jetons, Daten im Browser |
+| [TRINITY_ALLGEMEIN.md](TRINITY_ALLGEMEIN.md) | Trinity auf jedes Feld übertragen: Bilanzregel, Formel für Stufen und Faktor, alle Felder, Risiko, Messung, Checkliste zur Umsetzung |
 | [PERFORMANCE.md](PERFORMANCE.md) | Messwerte, Profil, geplante (aufgeschobene) Beschleunigung von Engine und Optimierung, Einschätzung Tech-Stack |
 | [ENTWICKLUNG.md](ENTWICKLUNG.md) | Setup, Tests, Deployment, Konventionen, Roadmap |
 

@@ -31,6 +31,7 @@ tests/                     Test-Runner (run.mjs, index.html, harness.js) und Tes
 vendor/codemirror.js       CodeMirror 6, gebündelt (Code-Editor), Lizenz in vendor/codemirror.LICENSE.txt
 tools/codemirror/          Bauanleitung für vendor/codemirror.js (package.json, entry.js, build.mjs)
 tools/bench.mjs            Durchsatz der Engine messen (siehe PERFORMANCE.md)
+tools/trinity-allgemein.mjs Trinity für jedes Feld: Einsatzplan, Risiko, Vergleich (siehe TRINITY_ALLGEMEIN.md)
 docs/                      Dokumentation
 .claude/skills/            Projekt-Skill „strategie-implementieren“ für Claude Code
 .nojekyll                  GitHub Pages liefert die Dateien unverändert aus
@@ -81,6 +82,7 @@ Welche Teile von CodeMirror gebündelt werden, steht in `tools/codemirror/entry.
 | Kennzahlen der Optimierung gegen [OPTIMIERUNG.md](OPTIMIERUNG.md) | `docs.test.js` |
 | Fortsetzen: Abschnitte, Ende-Bedingungen je Abschnitt, gleiches Ergebnis wie Neuberechnung | `simulator.test.js` |
 | Spins seitenweise nachspielen | `simulator.test.js` |
+| Allgemeine Trinity-Formel (Bilanzregel, Handregel, Kapital, Abgleich mit `strategies/trinity.js`) | `trinity-formel.test.js` |
 
 - Testfälle nutzen die Debug-Funktion (siehe [MANUELLES_SPIELEN.md](MANUELLES_SPIELEN.md)).
 
@@ -115,8 +117,9 @@ Welche Teile von CodeMirror gebündelt werden, steht in `tools/codemirror/entry.
 | 8. Optimierung (Strategie- und Tischparameter), aufgeräumte Oberfläche | erledigt |
 | 9. Fortsetzen nicht-pleite Läufe, Sessions laden, Spin-Seiten, Code-Editor mit Falten | erledigt |
 | 10. Weitere Strategien: Dutzend-Progression, Dutzend-Martingale, Zwei Dutzende, Romanovsky, Paroli, 1-3-2-6, Labouchère, Oscar's Grind, Grand Martingale, Contra-D'Alembert, James Bond | erledigt |
-| 11. Schneller rechnen: Engine entschlacken, klügere Suche in der Optimierung ([PERFORMANCE.md](PERFORMANCE.md)) | aufgeschoben |
-| 12. Blackjack | offen |
+| 11. Trinity für alle Felder: Formel, Werkzeug, Anleitung ([TRINITY_ALLGEMEIN.md](TRINITY_ALLGEMEIN.md)); Strategie „Trinity allgemein“ | Anleitung erledigt, Strategie offen |
+| 12. Schneller rechnen: Engine entschlacken, klügere Suche in der Optimierung ([PERFORMANCE.md](PERFORMANCE.md)) | aufgeschoben |
+| 13. Blackjack | offen |
 
 ## Entschiedene Punkte
 - Oberfläche auf Deutsch, Code auf Englisch.
