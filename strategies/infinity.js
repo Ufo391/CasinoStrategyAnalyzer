@@ -26,6 +26,11 @@
 // - Das Tischmaximum gilt je Einzelwette: große Einsätze werden auf kleinere Wetten verteilt
 //   (bis hin zu m Pleins). Passt selbst das nicht, endet der Zyklus und es geht mit B weiter.
 //
+// Tischminimum: gilt je Einzelwette. Der Basiseinsatz wird mindestens auf den kleinsten Rundeneinsatz
+// angehoben, der sich setzen lässt (mit ganzer Wette das Minimum, bei 3:1 drei Streets, also 3 × Minimum).
+// Lässt sich selbst der Basiseinsatz nicht setzen (z. B. Plein über dem Tischmaximum), bricht die
+// Strategie mit einer Meldung ab, statt still auszusetzen.
+//
 // Platzierung (zufällig, aber aus dem Seed des Laufs abgeleitet, also reproduzierbar):
 // - ganz: eine Wette, die genau m Zahlen abdeckt (einfache Chance, Dutzend oder Kolonne, Sixline,
 //   Corner, Street, Split, Plein; für 3:1 gibt es keine, dort immer verteilt)
@@ -162,11 +167,24 @@ function multiplier(mode, step, { k, r, f }) {
 }
 
 /** Einsatz ohne Gleichteilbarkeit: für 3:1 (keine ganze Wette) auf ein Vielfaches aufrunden, das 3 Streets erlaubt. */
+/** Ohne ganze Wette (3:1): größte Teilwette, die m glatt teilt (3:1 → Street mit 3 Zahlen). */
+function splitSize(m) {
+  return Math.max(...INSIDE_SIZES.filter((s) => m % s === 0 && s < m));
+}
+
 function roundForPlacement(stakeCents, m) {
   if (WHOLE[m].length > 0) return stakeCents;
-  const c = Math.max(...INSIDE_SIZES.filter((s) => m % s === 0 && s < m));
-  const unit = m / c;
+  const unit = m / splitSize(m);
   return Math.ceil(stakeCents / unit) * unit;
+}
+
+/**
+ * Kleinster Rundeneinsatz, der sich auf m Zahlen setzen lässt: Das Tischminimum gilt je Einzelwette.
+ * Mit ganzer Wette reicht das Minimum; 3:1 braucht 3 Streets mit je mindestens dem Minimum.
+ */
+function minimumRoundCents(m, minCents) {
+  if (WHOLE[m].length > 0) return minCents;
+  return minCents * (m / splitSize(m));
 }
 
 /**
@@ -243,7 +261,8 @@ export default {
     const st = ctx.state;
     const { m, k, g } = st.setup;
     const minCents = Math.round(ctx.limits.min * 100);
-    const baseCents = Math.max(Math.round(ctx.params.baseBet * 100), minCents);
+    // Basiseinsatz mindestens so hoch, dass jede Teilwette das Tischminimum erreicht (3:1: 3 × Minimum).
+    const baseCents = Math.max(Math.round(ctx.params.baseBet * 100), minimumRoundCents(m, minCents));
     const availableCents = Math.floor(ctx.available * 100 + 1e-6);
     if (availableCents < minCents) return [];
 
@@ -262,12 +281,26 @@ export default {
 
       let bets = placeBets(st.random, stakeCents, ctx, m);
       if (!bets && rest) {
-        // Der Rest lässt sich nicht exakt aufteilen: auf ein Vielfaches von m Cent abrunden.
-        const even = Math.floor(availableCents / m) * m;
+        // Der Rest lässt sich nicht exakt aufteilen: abrunden (mit ganzer Wette auf ein Vielfaches
+        // von m Cent wie bei Trinity, bei 3:1 auf ein Vielfaches von 3 Cent für drei Streets).
+        const unit = WHOLE[m].length > 0 ? m : m / splitSize(m);
+        const even = Math.floor(availableCents / unit) * unit;
         if (even >= minCents) bets = placeBets(st.random, even, ctx, m);
+        // 3:1 und der Rest reicht nicht mehr für drei Streets über dem Minimum: Rest auf eine Street,
+        // sonst würde der Lauf mit Restgeld endlos aussetzen.
+        if (!bets && WHOLE[m].length === 0) {
+          const street = pick(st.random, INSIDE_BETS[3]);
+          bets = [{ type: street.type, fields: [...street.fields], amount: Math.min(availableCents, Math.round(ctx.limits.max * 100)) / 100 }];
+        }
       }
       if (bets) return bets;
 
+      if (attempt === 1 && !rest) {
+        // Selbst der Basiseinsatz passt nicht ins Tischlimit: lieber deutlich melden als still aussetzen.
+        throw new Error(`Infinity: Der Einsatz ${(stakeCents / 100).toLocaleString('de-DE')} lässt sich auf ${ctx.params.field} `
+          + `mit Tischlimit ${ctx.limits.min.toLocaleString('de-DE')}–${ctx.limits.max.toLocaleString('de-DE')} nicht platzieren. `
+          + 'Basiseinsatz oder Tischlimit anpassen.');
+      }
       // Tischmaximum erreicht, auch fein verteilt: Zyklus endet, weiter mit dem Basiseinsatz.
       st.step = 0;
     }

@@ -581,3 +581,26 @@ test('infinity: Platzierung ganz und verteilt, Tischmaximum beendet den Zyklus',
   const spread = stakes(c, zeros(11), { startBankroll: 100000, limits: { min: 1, max: 100 }, params: { field: '5:1' } });
   assert.deepEqual(spread, [10, 10, 10, 10, 10, 60, 60, 60, 60, 60, 360]);
 });
+
+test('infinity: 3:1 mit Basiseinsatz = Tischminimum setzt drei Streets, Rest und Fehlermeldung', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'infinity.js');
+  // Einstellungen aus der Rückmeldung: Start 100, B = 0,10, Tisch 0,10–1.200
+  const r = runSimulation({
+    runs: 20, seed: 4, startBankroll: 100, baseBet: 0.1, limits: { min: 0.1, max: 1200 }, end: { spins: 300 },
+    record: { runs: 3, maxSpins: 5000 }, params: { field: '3:1', tierStep: 50 },
+  }, c.factory);
+  assert.ok([...r.runs.finals].some((f) => f !== 100), 'es wird gesetzt');
+  const first = r.logs[0].spins[0];
+  assert.equal(Math.round(first.bets.reduce((a, b) => a + b.amount, 0) * 100), 30, 'Rundeneinsatz 3 × Tischminimum');
+  for (const log of r.logs) for (const s of log.spins) for (const b of s.bets) assert.ok(b.amount >= 0.1 - 1e-9, 'jede Teilwette ≥ Tischminimum');
+  // Rest unter 3 × Minimum: geht auf eine Street statt endlos auszusetzen
+  const tight = runSimulation({
+    runs: 1, startBankroll: 0.25, baseBet: 0.1, limits: { min: 0.1, max: 1200 }, end: { spins: 2 }, forced: { values: [35, 35] },
+    record: { runs: 1, maxSpins: 10 }, params: { field: '3:1' },
+  }, c.factory);
+  assert.deepEqual(tight.logs[0].spins[0].bets.map((b) => [b.type, b.amount]), [['street', 0.25]]);
+  // Basiseinsatz lässt sich gar nicht setzen: deutliche Meldung statt stillem Aussetzen
+  assert.throws(() => runSimulation({
+    runs: 1, startBankroll: 10000, baseBet: 2000, limits: { min: 1, max: 1000 }, end: { spins: 5 }, params: { field: '35:1' },
+  }, c.factory), /nicht platzieren/);
+});

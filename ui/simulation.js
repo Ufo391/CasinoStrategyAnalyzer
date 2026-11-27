@@ -563,6 +563,17 @@ function renderResult(result) {
         ? `Debug: ${runsText(stats.forcedRuns)} mit vorgegebenen Ergebnissen ${stats.forcedRuns === 1 ? 'ist' : 'sind'} in der Auswertung enthalten.`
         : `Debug: ${runsText(stats.forcedRuns)} mit vorgegebenen Ergebnissen ${stats.forcedRuns === 1 ? 'ist' : 'sind'} nicht in der Auswertung enthalten.`));
   }
+  // Kontostand in keinem Lauf je verändert: Die Strategie hat nie gesetzt (meist Tischlimit oder Basiseinsatz).
+  const untouched = (i) => result.runs.finals[i] === config.startBankroll && result.runs.drawdowns[i] === 0
+    && (!result.runs.peaks || result.runs.peaks[i] === config.startBankroll);
+  let idle = 0;
+  for (let i = 0; i < result.runs.finals.length; i++) if (untouched(i)) idle += 1;
+  if (idle > 0 && idle === result.runs.finals.length) {
+    box.append(h('div', { class: 'notice warn' },
+      `In keinem Lauf wurde gesetzt: Der Kontostand blieb überall bei ${money(config.startBankroll)}. `
+      + 'Meist passt der Einsatz nicht ins Tischlimit (das Minimum gilt je Einzelwette, auch für aufgeteilte Einsätze) '
+      + 'oder die Strategie wartet auf eine Bedingung, die nie eintritt.'));
+  }
   if (stats.safetyRuns > 0) {
     box.append(h('div', { class: 'notice warn' },
       `${runsText(stats.safetyRuns)} ${stats.safetyRuns === 1 ? 'wurde' : 'wurden'} durch die Sicherheitsgrenze (${int(config.end.safety)} Spins) abgebrochen und ${stats.safetyRuns === 1 ? 'hat' : 'haben'} kein normales Ende.`));
