@@ -20,7 +20,7 @@ engine/
   stats.js                 Auswertung, Histogramm, Verteilung der Endstände
   optimizer.js             Optimierung: Kennzahlen, Kombinationen, Rangfolge, Einfluss
   strategy-loader.js       Laden und Prüfen von Strategie-Code
-strategies/                flat, martingale, grand-martingale, dalembert, contra-dalembert, fibonacci, trinity,
+strategies/                flat, martingale, grand-martingale, dalembert, contra-dalembert, fibonacci, trinity, infinity,
                            dutzend-progression, dutzend-martingale, zwei-dutzende, romanovsky, paroli, 1-3-2-6,
                            labouchere, oscars-grind, james-bond, custom-example, index.js
 export/csv.js              CSV-Export
@@ -117,7 +117,7 @@ Welche Teile von CodeMirror gebündelt werden, steht in `tools/codemirror/entry.
 | 8. Optimierung (Strategie- und Tischparameter), aufgeräumte Oberfläche | erledigt |
 | 9. Fortsetzen nicht-pleite Läufe, Sessions laden, Spin-Seiten, Code-Editor mit Falten | erledigt |
 | 10. Weitere Strategien: Dutzend-Progression, Dutzend-Martingale, Zwei Dutzende, Romanovsky, Paroli, 1-3-2-6, Labouchère, Oscar's Grind, Grand Martingale, Contra-D'Alembert, James Bond | erledigt |
-| 11. Trinity für alle Felder: Formel, Werkzeug, Anleitung ([TRINITY_ALLGEMEIN.md](TRINITY_ALLGEMEIN.md)); Strategie „Trinity allgemein“ | Anleitung erledigt, Strategie offen |
+| 11. Trinity für alle Felder: Formel, Werkzeug, Anleitung ([TRINITY_ALLGEMEIN.md](TRINITY_ALLGEMEIN.md)), Strategie „Infinity“ | erledigt |
 | 12. Schneller rechnen: Engine entschlacken, klügere Suche in der Optimierung ([PERFORMANCE.md](PERFORMANCE.md)) | aufgeschoben |
 | 13. Blackjack | offen |
 

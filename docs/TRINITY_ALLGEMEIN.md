@@ -219,17 +219,17 @@ Vereinfachtes Modell mit der App-Engine: nur aggressiv, ohne Vorsicht und Stufen
 6. **Krumme Faktoren** (1,5, 1,2, 4,5 …): Einsätze in Cent aufrunden und dabei die Bilanzregel einhalten. Am sichersten: Einsatz = Maximum aus geplantem Betrag und (Verluste bisher + g) / k, aufgerundet.
 
 ### 8.2 Als Strategie in der App umsetzen
-Am besten als neue Datei, z. B. `strategies/trinity-allgemein.js`, damit Trinity als Vergleich bleibt. Gegenüber `strategies/trinity.js` ändert sich:
-- **Parameter:** `numbers` (m, Auswahl 1, 2, 3, 4, 6, 8, 9, 12, 18, 24) und `guarantee` (g); r und f werden daraus berechnet. Ungültige Kombinationen (r < 1 oder nicht ganzzahlig) auf die nächste gültige abrunden oder melden.
+**Umgesetzt als Strategie „Infinity“** (`strategies/infinity.js`, Regeln in [STRATEGIEN.md](STRATEGIEN.md#infinity)) mit den Parametern `field` (1:1 bis 35:1) und `guarantee` (g). Die Punkte unten beschreiben, was sich gegenüber `strategies/trinity.js` geändert hat:
+- **Parameter:** `field` (Auszahlung 1:1, 2:1, 3:1, 5:1, 8:1, 11:1, 17:1, 35:1, daraus m) und `guarantee` (g, auf 1 bis k begrenzt); r und f werden daraus berechnet. Felder mit krummem k (8 oder 24 Zahlen) sind nicht dabei, damit g ganzzahlig bleibt.
 - **`multiplier(mode, step)`:** statt `3 ** Math.floor((step − 1) / 2)` allgemein `f ** Math.floor((step − 1) / r)`; vorsichtig `step <= k + 1 ? 1 : f ** (1 + Math.floor((step − k − 2) / r))`.
 - **Platzierung:** In `usableSizes` und `spreadBets` die feste 12 durch m ersetzen (Anteil je Teilwette Einsatz × c / m, Abdeckung genau m Zahlen). Eine „ganze“ Wette gibt es für m = 18 (einfache Chance), 12 (Dutzend, Kolonne), 6 (Sixline), 4 (Corner), 3 (Street), 2 (Split) und 1 (Plein); für die anderen m nur Kombinationen. Bei einfachen Chancen gelten La Partage und En Prison, bei Innenwetten nicht.
 - **Unverändert:** Zyklus endet beim Treffer, Rest setzen bei knappem Guthaben, Modus je Zyklus (`decideMode`), Stufenschritt-Logik, Zufall nur aus dem Seed.
 - **Tests:** für einige (m, g) die Einsatzfolge, „jeder Treffer bringt mindestens g“, die Auszahlung k:1 jeder Platzierung und das Verhalten am Tischmaximum. Mit m = 12, g = 1 müssen dieselben Einsätze herauskommen wie bei Trinity.
-- Der Projekt-Skill `.claude/skills/strategie-implementieren/` kann das übernehmen: „Baue Trinity allgemein nach docs/TRINITY_ALLGEMEIN.md“.
+- **Krumme Faktoren:** Einsatz = Maximum aus geplantem Betrag und (Verluste im Zyklus + g × B) / k, auf Cent aufgerundet. Bei 3:1 (keine ganze Wette) zusätzlich auf ein Vielfaches von 3 Cent.
 
 ### 8.3 In der App untersuchen
 - **Simulation:** gleiche Einstellungen, nur Feld und Garantie ändern. Auswerten mit „Peaks & Drawdowns“ (Schwellen in €), Einzellauf „Höchster Peak“ und „Nicht pleite“, Fortsetzen für lange Läufe.
-- **Optimierung:** `numbers` und `guarantee` auf „variieren“ stellen, Ziel z. B. „Anteil Läufe mit großem Peak“, Bedingung „Pleite-Quote höchstens 50 %“. Der Reiter „Einfluss“ zeigt dann direkt, wie stark Feld und Steilheit jeweils wirken.
+- **Optimierung:** Strategie Infinity, `field` und `guarantee` auf „variieren“ stellen, Ziel z. B. „Anteil Läufe mit großem Peak“, Bedingung „Pleite-Quote höchstens 50 %“. Der Reiter „Einfluss“ zeigt dann direkt, wie stark Feld und Steilheit jeweils wirken.
 - **Realistisch prüfen:** einmal mit hohem Tischmaximum (wie in Abschnitt 7) und einmal mit dem echten Limit, weil hohe Felder sonst Stufen spielen, die am Tisch nicht erlaubt wären.
 
 ## 9. Werkzeug

@@ -75,6 +75,7 @@ Flat, Martingale, Grand Martingale, D'Alembert, Contra-D'Alembert, Fibonacci, Pa
 | `dalembert.js` | Einsatz um eine Einheit (= Basiseinsatz) erhöhen nach Verlust, verringern nach Gewinn |
 | `fibonacci.js` | Einsatz nach Fibonacci-Folge: nach Verlust einen Schritt vor, nach Gewinn zwei zurück |
 | `trinity.js` | Martingale-Variante auf 2:1-Wetten, siehe unten |
+| `infinity.js` | Trinity für jedes Feld von 1:1 bis 35:1: jede Stufe (k + 1 − g)-mal, dann × (k + 1) / g, siehe unten |
 | `dutzend-progression.js` | ein Dutzend oder eine Kolonne (2:1), Einsatz 1, 1, 2, 3, 4, 6, 9, 14 … Einheiten: jeder Treffer holt die Serie mit +1 Einheit zurück |
 | `dutzend-martingale.js` | ein Dutzend oder eine Kolonne, nach Fehlschlag mal 2 (oder 3), nach Treffer zurück |
 | `zwei-dutzende.js` | zwei Dutzende oder Kolonnen (24 Zahlen), je Wette 1, 3, 9, 27 … Einheiten, Treffer beendet die Serie |
@@ -110,6 +111,24 @@ Bei En Prison zählt ein gefangener Einsatz für die Progressionen weder als Gew
 - **Tischmaximum:** gilt je Einzelwette. Große Einsätze werden fein verteilt (bis zu 12 Pleins). Passt selbst das nicht mehr unter das Maximum, endet der Zyklus und es geht mit B weiter.
 - **Platzierung** (`placement`): `zufall` (Standard), `dutzend`, `kolonne` oder `verteilt`. Eine feste Vorgabe, die nicht ins Tischlimit passt, weicht auf die übrigen Arten aus.
 - **Andere Felder:** Wie sich Stufen und Faktor für 5:1, Plein oder jede andere Auszahlung herleiten lassen (jede Stufe k-mal, dann ×(k + 1)), steht in [TRINITY_ALLGEMEIN.md](TRINITY_ALLGEMEIN.md).
+
+### Infinity
+Trinity verallgemeinert nach [TRINITY_ALLGEMEIN.md](TRINITY_ALLGEMEIN.md). Gleiches Muster, aber das Feld ist wählbar.
+- **Feld** (`field`): `1:1`, `2:1`, `3:1`, `5:1`, `8:1`, `11:1`, `17:1` oder `35:1`. Gesetzt werden m = 36 / (k + 1) Zahlen aus 1–36 (18, 12, 9, 6, 4, 3, 2 oder 1), nie 0 oder 00.
+- **Garantie** (`guarantee`, g, Standard 1): Mindestgewinn je Zyklus in Basiseinsätzen, 1 bis k (größere Werte werden auf k begrenzt). Daraus Spiele je Stufe r = k + 1 − g und Faktor f = (k + 1) / g.
+
+  | Feld | g = 1 | flacher |
+  |---|---|---|
+  | 1:1 | 1, 2, 4, 8 … (Martingale) | – |
+  | 2:1 | B, B, 3B, 3B, 9B … (genau Trinity) | g = 2: ×1,5 je Runde |
+  | 5:1 | B fünfmal, 6B fünfmal, 36B … | g = 3: B dreimal, 2B dreimal, 4B …; g = 4: B, B, 1,5B, 1,5B … |
+  | 35:1 | B 35-mal, 36B 35-mal … | g = 9: B 27-mal, 4B 27-mal … |
+- **Vorsichtig:** erste Stufe (k + 1)-mal, danach dieselben Stufen; ein Treffer bringt dann mindestens ±0. Wann vorsichtig gespielt wird, regeln `cautiousBelowPercent` und `tierStep` genau wie bei Trinity.
+- **Krumme Faktoren** (z. B. 5:1 mit g = 4 → 1,5): Jeder Einsatz wird auf Cent aufgerundet und mindestens so hoch gewählt, dass die Bilanzregel gilt (k × Einsatz ≥ Verluste im Zyklus + g × B).
+- **Platzierung** (`placement`): `zufall` (Standard), `ganz` (eine Wette über alle m Zahlen: einfache Chance, Dutzend oder Kolonne, Sixline, Corner, Street, Split, Plein) oder `verteilt` (Innenwetten, die zusammen genau m Zahlen abdecken, Einsatz anteilig; jeder Treffer zahlt k:1). 3:1 hat keine ganze Wette und wird immer verteilt; dabei wird der Einsatz auf ein Vielfaches von 3 Cent aufgerundet (bei B = 10 also 10,02). Eine einzelne Zahl lässt sich nicht verteilen. Bei 1:1 gelten La Partage und En Prison nur für die ganze Wette.
+- **Rest, Tischmaximum, Zufall** wie bei Trinity: Rest setzen, wenn das Guthaben nicht reicht; passt ein Einsatz auch fein verteilt nicht unter das Tischmaximum, beginnt ein neuer Zyklus mit B (bei Plein und Maximum 100 also schon nach 35 Fehlschlägen). Die Platzierung kommt aus dem Seed des Laufs.
+- Mit `2:1` und Garantie 1 spielt Infinity exakt dieselben Wetten wie Trinity (gleicher Zufall); ein Test sichert das.
+- Zum Untersuchen: in der Optimierung `field` und `guarantee` auf „variieren“ stellen, siehe [TRINITY_ALLGEMEIN.md](TRINITY_ALLGEMEIN.md#83-in-der-app-untersuchen).
 
 ### Weitere bekannte Systeme
 Alle mit den üblichen Regeln; Abweichungen und Grenzfälle stehen auch als Kommentar im Code.

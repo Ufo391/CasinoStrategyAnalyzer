@@ -5,6 +5,7 @@ export const BUILTIN_STRATEGIES = Object.freeze([
   { id: 'dalembert', file: 'dalembert.js' },
   { id: 'fibonacci', file: 'fibonacci.js' },
   { id: 'trinity', file: 'trinity.js' },
+  { id: 'infinity', file: 'infinity.js' },
   { id: 'dutzend-progression', file: 'dutzend-progression.js' },
   { id: 'zwei-dutzende', file: 'zwei-dutzende.js' },
   { id: 'dutzend-martingale', file: 'dutzend-martingale.js' },

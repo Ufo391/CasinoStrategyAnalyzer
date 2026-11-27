@@ -477,3 +477,107 @@ test("strategien: Contra-D'Alembert +1 nach Gewinn, −1 nach Verlust", async ({
   assert.deepEqual(amounts(c, [R, R, R, B, B, B, B]), [10, 20, 30, 40, 30, 20, 10]);
   assert.deepEqual(amounts(c, [B, B, R]), [10, 10, 10], 'nie unter 1 Einheit');
 });
+
+// ---------- Infinity (Trinity für jedes Feld, docs/TRINITY_ALLGEMEIN.md) ----------
+
+const RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+const EVEN_CHANCE_TEST = {
+  rot: (n) => RED_NUMBERS.has(n), schwarz: (n) => !RED_NUMBERS.has(n), gerade: (n) => n % 2 === 0,
+  ungerade: (n) => n % 2 === 1, manque: (n) => n <= 18, passe: (n) => n >= 19,
+};
+
+/** Zahlen, die eine Wette abdeckt (auch einfache Chancen). */
+function coveredNumbers(bet) {
+  if (EVEN_CHANCE_TEST[bet.type]) return Array.from({ length: 36 }, (_, i) => i + 1).filter(EVEN_CHANCE_TEST[bet.type]);
+  return coveredBy(bet);
+}
+
+test('infinity: 2:1 mit Garantie 1 spielt exakt wie Trinity', async ({ readText }) => {
+  const trinity = await loadBuiltin(readText, 'trinity.js');
+  const infinity = await loadBuiltin(readText, 'infinity.js');
+  for (const params of [{}, { cautiousBelowPercent: 150 }, { cautiousBelowPercent: 50, tierStep: 300 }, { placement: 'verteilt' }]) {
+    const config = { runs: 6, seed: 11, startBankroll: 1000, end: { spins: 300 }, record: { runs: 6, maxSpins: 100000 } };
+    const t = runSimulation({ ...config, params: { ...params, placement: params.placement ?? 'zufall' } }, trinity.factory);
+    const i = runSimulation({ ...config, params: { ...params, field: '2:1', guarantee: 1 } }, infinity.factory);
+    assert.deepEqual([...i.runs.finals], [...t.runs.finals], `Endstände ${JSON.stringify(params)}`);
+    assert.equal(JSON.stringify(i.logs), JSON.stringify(t.logs), `Wetten ${JSON.stringify(params)}`);
+  }
+});
+
+test('infinity: Einsatzfolgen je Feld nach r = k + 1 − g und f = (k + 1) / g', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'infinity.js');
+  const big = { startBankroll: 100000, limits: { min: 1, max: 100000 } };
+  const run = (field, n, params = {}, extra = {}) => stakes(c, zeros(n), { ...big, ...extra, params: { field, ...params } });
+  assert.deepEqual(run('1:1', 5), [10, 20, 40, 80, 160], '1:1 = Martingale');
+  assert.deepEqual(run('2:1', 7), [10, 10, 30, 30, 90, 90, 270], '2:1 = Trinity');
+  assert.deepEqual(run('3:1', 7, {}, { baseBet: 9 }), [9, 9, 9, 36, 36, 36, 144], '3:1: dreimal, ×4');
+  assert.equal(run('3:1', 1)[0], 10.02, '3:1 ohne ganze Wette: auf 3 Cent aufgerundet');
+  assert.deepEqual(run('5:1', 12), [10, 10, 10, 10, 10, 60, 60, 60, 60, 60, 360, 360], '5:1: fünfmal, ×6');
+  assert.deepEqual(run('5:1', 7, { guarantee: 3 }), [10, 10, 10, 20, 20, 20, 40], '5:1, g = 3: dreimal, ×2');
+  assert.deepEqual(run('5:1', 7, { guarantee: 4 }), [10, 10, 15, 15, 22.5, 22.5, 33.75], '5:1, g = 4: zweimal, ×1,5');
+  assert.deepEqual(run('5:1', 12, { cautiousBelowPercent: 101 }), [10, 10, 10, 10, 10, 10, 60, 60, 60, 60, 60, 360], 'vorsichtig: erste Stufe 6-mal');
+  const plein = run('35:1', 37);
+  assert.deepEqual(plein.slice(0, 35), new Array(35).fill(10));
+  assert.deepEqual(plein.slice(35), [360, 360], '35:1: 35-mal, ×36');
+  assert.deepEqual(run('1:1', 3, { guarantee: 5 }), [10, 20, 40], 'Garantie über k wird auf k begrenzt');
+  const s = c.factory().setup;
+  assert.deepEqual(s({ field: '8:1', guarantee: 2 }), { m: 4, k: 8, g: 2, r: 7, f: 4.5 });
+  assert.deepEqual(s({ field: '1:1', guarantee: 5 }), { m: 18, k: 1, g: 1, r: 1, f: 2 });
+});
+
+test('infinity: jeder Treffer zahlt k:1 und beendet den Zyklus mit mindestens g', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'infinity.js');
+  const variants = [
+    ['1:1', 1], ['2:1', 1], ['3:1', 1], ['5:1', 1], ['8:1', 1], ['11:1', 1], ['17:1', 1], ['35:1', 1],
+    ['5:1', 3], ['5:1', 4], ['8:1', 2], ['11:1', 5], ['17:1', 6], ['35:1', 9],
+  ];
+  for (const [field, guarantee] of variants) {
+    const { m, k, g } = c.factory().setup({ field, guarantee });
+    const r = runSimulation({
+      runs: 10, seed: 3, startBankroll: 1e9, baseBet: 10, limits: { min: 1, max: 1e9 }, end: { spins: 150 },
+      record: { runs: 10, maxSpins: 100000 }, params: { field, guarantee, cautiousBelowPercent: 0 },
+    }, c.factory);
+    let hits = 0;
+    for (const log of r.logs) {
+      let before = 1e9;
+      let cycleStart = before;
+      let rest = false;
+      for (const s of log.spins) {
+        const stake = s.bets.reduce((a, b) => a + b.amount, 0);
+        if (Math.abs(stake - before) < 0.005) rest = true; // alles gesetzt: Garantie gilt nicht
+        const covered = new Set(s.bets.flatMap((b) => coveredNumbers(b)));
+        assert.equal(covered.size, m, `${field}: ${m} Zahlen abgedeckt`);
+        assert.ok(!covered.has(0), 'nie auf 0');
+        const payout = s.bets.reduce((a, b) => a + b.payout, 0);
+        if (covered.has(s.number)) {
+          hits += 1;
+          assert.ok(Math.abs(payout - k * stake) < 0.011, `${field}: Treffer zahlt ${k}:1 (${payout} bei ${stake})`);
+          if (!rest) assert.ok(s.bankroll - cycleStart >= g * 10 - 0.005, `${field} g=${g}: Zyklus ${s.bankroll - cycleStart} ≥ ${g * 10}`);
+          cycleStart = s.bankroll;
+          rest = false;
+        } else {
+          assert.ok(Math.abs(payout + stake) < 0.005, 'Fehlschlag kostet den Einsatz');
+        }
+        before = s.bankroll;
+      }
+    }
+    assert.ok(hits > 0, `${field}: Treffer kommen vor`);
+  }
+});
+
+test('infinity: Platzierung ganz und verteilt, Tischmaximum beendet den Zyklus', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'infinity.js');
+  const spinsOf = (params, n = 40) => runSimulation({
+    runs: 1, seed: 5, startBankroll: 100000, limits: { min: 1, max: 100000 }, end: { spins: n }, record: { runs: 1, maxSpins: 1000 }, params,
+  }, c.factory).logs[0].spins;
+  assert.ok(spinsOf({ field: '5:1', placement: 'ganz' }).every((s) => s.bets.length === 1 && s.bets[0].type === 'sixline'));
+  assert.ok(spinsOf({ field: '1:1', placement: 'ganz' }).every((s) => s.bets.length === 1 && EVEN_CHANCE_TEST[s.bets[0].type]));
+  assert.ok(spinsOf({ field: '5:1', placement: 'verteilt' }).every((s) => s.bets.length >= 2 && s.bets.every((b) => !['sixline', 'dutzend', 'kolonne'].includes(b.type))));
+  assert.ok(spinsOf({ field: '3:1', placement: 'ganz' }).every((s) => s.bets.length >= 2), '3:1 hat keine ganze Wette');
+  assert.ok(spinsOf({ field: '35:1', placement: 'verteilt' }).every((s) => s.bets.length === 1 && s.bets[0].type === 'plein'), 'eine Zahl lässt sich nicht verteilen');
+  // Plein, Tischmaximum 100: Stufe 1 (360) passt nicht → neuer Zyklus mit B
+  assert.deepEqual(stakes(c, zeros(37), { startBankroll: 100000, limits: { min: 1, max: 100 }, params: { field: '35:1' } }), new Array(37).fill(10));
+  // 5:1, Tischmaximum 100: 60 passt als Sixline, 360 nur auf 6 Pleins verteilt (je 60)
+  const spread = stakes(c, zeros(11), { startBankroll: 100000, limits: { min: 1, max: 100 }, params: { field: '5:1' } });
+  assert.deepEqual(spread, [10, 10, 10, 10, 10, 60, 60, 60, 60, 60, 360]);
+});

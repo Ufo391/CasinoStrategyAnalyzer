@@ -2,7 +2,7 @@
 
 Übliche Regeln bekannter Einsatzsysteme und die Punkte, die man mit dem Nutzer klären sollte. „Einheit“ = Basiseinsatz (`ctx.params.baseBet`). Einfache Chance = `rot`, `schwarz`, `gerade`, `ungerade`, `manque`, `passe`.
 
-Schon im Repo (`strategies/`): Flat, Martingale, Grand Martingale, D'Alembert, Contra-D'Alembert, Fibonacci, Trinity, Dutzend-Progression, Dutzend-Martingale, Zwei Dutzende, Romanovsky, Paroli, 1-3-2-6, Labouchère, Oscar's Grind, James Bond. Für eine Variante davon die vorhandene Datei als Vorlage nehmen und als neue Datei anlegen.
+Schon im Repo (`strategies/`): Flat, Martingale, Grand Martingale, D'Alembert, Contra-D'Alembert, Fibonacci, Trinity, Infinity (Trinity für jedes Feld), Dutzend-Progression, Dutzend-Martingale, Zwei Dutzende, Romanovsky, Paroli, 1-3-2-6, Labouchère, Oscar's Grind, James Bond. Für eine Variante davon die vorhandene Datei als Vorlage nehmen und als neue Datei anlegen.
 
 ## Inhalt
 - Progressionen nach Verlust: Grand Martingale, Labouchère, Oscar's Grind
