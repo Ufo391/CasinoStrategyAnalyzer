@@ -352,3 +352,81 @@ test('trinity: Stufenschritt 0 – bisherige Regel ohne Halten', async ({ readTe
     ['1000:A0', '499:V0', '500:A0', '800:A0', '6000:A0', '3000:A0']);
   assert.deepEqual(trinityModes(c, { cautiousBelowPercent: 100 }, [999, 1000]), ['999:V0', '1000:A0']);
 });
+
+// ---------- weitere bekannte Systeme ----------
+
+/** Wetten (Typ und Felder) und Endkontostand eines Laufs mit festen Ergebnissen. */
+function played(compiled, forced, config = {}) {
+  const r = runSimulation({
+    runs: 1, startBankroll: 1000, limits: { min: 1, max: 1000 }, end: { spins: forced.length },
+    forced: { values: forced }, record: { runs: 1, maxSpins: 1000 }, ...config,
+  }, compiled.factory);
+  return { spins: r.logs[0].spins, final: r.runs.finals[0] };
+}
+
+test('strategien: Paroli verdoppelt nach Gewinn, sichert nach drei Gewinnen', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'paroli.js');
+  assert.deepEqual(amounts(c, [R, R, R, R, B, R]), [10, 20, 40, 10, 20, 10]);
+  assert.deepEqual(amounts(c, [R, R, R], { limits: { min: 1, max: 30 } }), [10, 20, 10], 'über dem Maximum zurück');
+  assert.deepEqual(amounts(c, [R, R, R], { params: { maxWins: 2 } }), [10, 20, 10]);
+  assert.deepEqual(amounts(c, [0, R, R], { rule: 'en_prison' }), [10, 10, 20], 'gefangener Einsatz zählt nicht');
+});
+
+test('strategien: Labouchère streicht nach Gewinn, hängt nach Verlust an', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'labouchere.js');
+  // [1,2,3,4] → 5, Verlust → [1..5] → 6, Verlust → [1..6] → 7, Gewinn → [2..5] → 7, Gewinn → [3,4] → 7, Gewinn → leer → neu 5
+  assert.deepEqual(amounts(c, [B, B, R, R, R, R]), [50, 60, 70, 70, 70, 50]);
+  assert.equal(played(c, [B, B, R, R, R]).final, 1100, 'leere Liste = Summe der Startliste gewonnen');
+  assert.deepEqual(amounts(c, [R, R, R], { params: { sequence: '1, 1, 1' } }), [20, 10, 20], 'eine Zahl übrig = Einsatz');
+  assert.deepEqual(amounts(c, [B, B], { limits: { min: 1, max: 55 } }), [50, 50], 'über dem Maximum neu beginnen');
+});
+
+test("strategien: Oscar's Grind +1 Einheit je Serie", async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'oscars-grind.js');
+  assert.deepEqual(amounts(c, [B, B, R, B, R, R, R]), [10, 10, 10, 20, 20, 20, 10]);
+  assert.equal(played(c, [B, B, R, B, R, R]).final, 1010, 'Serie endet mit +1 Einheit');
+  // La Partage: −5, dann +10 (Serie +5), Einsatz nur noch 5 bis +1 Einheit, dann neue Serie
+  assert.deepEqual(amounts(c, [0, R, R, R], { rule: 'la_partage' }), [10, 10, 5, 10]);
+});
+
+test('strategien: James Bond 14 / 5 / 1 Einheiten, optional verdoppeln', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'james-bond.js');
+  const r = played(c, [25, 14, 0, 5]);
+  assert.deepEqual(r.spins[0].bets.map((b) => [b.type, b.amount]), [['passe', 140], ['sixline', 50], ['plein', 10]]);
+  assert.deepEqual(r.spins.map((s) => s.bets.reduce((a, b) => a + b.payout, 0)), [80, 100, 160, -200]);
+  assert.equal(r.final, 1140);
+  assert.deepEqual(amounts(c, [5, 20, 5, 5, 5], { params: { progression: 'verdoppeln' } }), [140, 280, 140, 280, 140], 'Verdoppeln endet, wenn das Guthaben nicht reicht');
+  // Tischmaximum 100: Muster verkleinert, Passe = 100
+  assert.equal(amounts(c, [25], { limits: { min: 1, max: 100 } })[0], 100);
+  // Knappes Guthaben: alles im Verhältnis, nichts unter dem Tischminimum
+  const tight = played(c, [5, 5], { startBankroll: 21 });
+  assert.ok(tight.spins[0].bets.every((b) => b.amount >= 1));
+});
+
+test('strategien: Dutzend-Progression holt jede Serie mit +1 Einheit zurück', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'dutzend-progression.js');
+  const misses = new Array(8).fill(1); // Zahl 1 = 1. Dutzend, gesetzt wird das 2.
+  assert.deepEqual(amounts(c, [...misses, 13, 13]), [10, 10, 20, 30, 40, 60, 90, 140, 210, 10]);
+  assert.equal(played(c, [...misses, 13]).final, 1020, 'Rückstand 400, Treffer 210 × 2 = 420');
+  // Jede Serie endet mit mindestens +1 Einheit, solange Guthaben und Tischmaximum reichen
+  const deep = { startBankroll: 100000, limits: { min: 1, max: 100000 } };
+  for (let n = 0; n <= 12; n++) {
+    assert.ok(played(c, [...new Array(n).fill(1), 13], deep).final >= 100010, `Treffer nach ${n} Fehlschlägen`);
+  }
+  // Kolonne 3, Tischmaximum 50: nach 40 beginnt die Serie neu
+  assert.deepEqual(amounts(c, [1, 1, 1, 1, 1, 1, 3], { limits: { min: 1, max: 50 }, params: { kind: 'kolonne', field: 3 } }), [10, 10, 20, 30, 40, 10, 10]);
+  assert.deepEqual(played(c, [3], { params: { kind: 'kolonne', field: 3 } }).spins[0].bets[0].fields, [3]);
+});
+
+test('strategien: Zwei Dutzende verdreifachen nach Fehlschlag, Auswahl gegen letztes', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'zwei-dutzende.js');
+  const r = played(c, [25, 0, 30, 5, 5], { startBankroll: 2000 });
+  assert.deepEqual(r.spins.map((s) => s.bets.map((b) => b.amount)), [[10, 10], [30, 30], [90, 90], [270, 270], [10, 10]]);
+  assert.equal(r.final, 2020, 'Treffer nach drei Fehlschlägen: +1 Einheit, dann noch +1');
+  const pairs = played(c, [5, 20, 0, 30], { params: { choice: 'gegen letztes' } }).spins.map((s) => s.bets.map((b) => b.fields[0]));
+  assert.deepEqual(pairs, [[1, 2], [2, 3], [1, 3], [1, 3]], 'nach Null bleibt die vorige Wahl');
+  assert.deepEqual(played(c, [5], { params: { choice: '2+3', kind: 'kolonne' } }).spins[0].bets.map((b) => [b.type, b.fields[0]]), [['kolonne', 2], ['kolonne', 3]]);
+  // Guthaben reicht nicht für zwei Wetten über dem Minimum: Rest auf eine
+  const tight = played(c, [25, 25, 25], { startBankroll: 81, limits: { min: 1, max: 1000 } });
+  assert.ok(tight.spins.every((s) => s.bets.every((b) => b.amount >= 1)));
+});

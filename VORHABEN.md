@@ -46,7 +46,8 @@ Casinospiele im Schnelldurchlauf simulieren, um Einsatzstrategien anhand ihres E
   rng.js                   Zufallsgenerator mit Seed
   forced.js                Debug: festgelegte Ergebnisse
 /strategies/
-  flat.js, martingale.js, dalembert.js, fibonacci.js, trinity.js
+  flat.js, martingale.js, dalembert.js, fibonacci.js, trinity.js,
+  dutzend-progression.js, zwei-dutzende.js, paroli.js, labouchere.js, oscars-grind.js, james-bond.js
   custom-example.js        Vorlage für eigene Strategien
 /export/
   csv.js

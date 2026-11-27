@@ -12,6 +12,7 @@ Jedes Thema hat eine eigene Datei. Alles, was zur Weiterentwicklung nötig ist, 
 | [MANUELLES_SPIELEN.md](MANUELLES_SPIELEN.md) | Manueller Modus und Debug-Modus mit festgelegtem Ergebnis |
 | [EXPORT.md](EXPORT.md) | CSV-Format für Verlauf, Lauf-Zusammenfassung und Optimierung |
 | [EINSTELLUNGEN.md](EINSTELLUNGEN.md) | Hintergrundmusik (YouTube), Soundeffekte, Jetons, Daten im Browser |
+| [PERFORMANCE.md](PERFORMANCE.md) | Messwerte, Profil, geplante (aufgeschobene) Beschleunigung von Engine und Optimierung, Einschätzung Tech-Stack |
 | [ENTWICKLUNG.md](ENTWICKLUNG.md) | Setup, Tests, Deployment, Konventionen, Roadmap |
 
 ## Pflege

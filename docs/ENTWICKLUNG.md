@@ -20,7 +20,8 @@ engine/
   stats.js                 Auswertung, Histogramm, Verteilung der Endstände
   optimizer.js             Optimierung: Kennzahlen, Kombinationen, Rangfolge, Einfluss
   strategy-loader.js       Laden und Prüfen von Strategie-Code
-strategies/                flat, martingale, dalembert, fibonacci, trinity, custom-example, index.js
+strategies/                flat, martingale, dalembert, fibonacci, trinity, dutzend-progression, zwei-dutzende,
+                           paroli, labouchere, oscars-grind, james-bond, custom-example, index.js
 export/csv.js              CSV-Export
 ui/                        Oberfläche (app, simulation, session-store, optimizer, tabs, manual, table, chips, chip-store,
                            chip-picker, editor, code-editor, strategies, histogram, linechart, settings, settings-store,
@@ -28,6 +29,7 @@ ui/                        Oberfläche (app, simulation, session-store, optimize
 tests/                     Test-Runner (run.mjs, index.html, harness.js) und Tests (*.test.js)
 vendor/codemirror.js       CodeMirror 6, gebündelt (Code-Editor), Lizenz in vendor/codemirror.LICENSE.txt
 tools/codemirror/          Bauanleitung für vendor/codemirror.js (package.json, entry.js, build.mjs)
+tools/bench.mjs            Durchsatz der Engine messen (siehe PERFORMANCE.md)
 docs/                      Dokumentation
 .claude/skills/            Projekt-Skill „strategie-implementieren“ für Claude Code
 .nojekyll                  GitHub Pages liefert die Dateien unverändert aus
@@ -69,7 +71,7 @@ Welche Teile von CodeMirror gebündelt werden, steht in `tools/codemirror/entry.
 | Tischlimit, Guthaben, Debug-Warteschlange | `session.test.js` |
 | Ende-Bedingungen einzeln und kombiniert | `simulator.test.js` |
 | Gleicher Seed ergibt identische Läufe | `simulator.test.js`, `rng.test.js` |
-| Strategien, Laden, Zeilennummern, Upload/Download | `strategies.test.js` |
+| Strategien, Laden, Zeilennummern, Upload/Download; Regeln jeder mitgelieferten Strategie mit festen Ergebnissen | `strategies.test.js` |
 | CSV-Format gegen [EXPORT.md](EXPORT.md) | `csv.test.js`, `docs.test.js` |
 | Einzellauf nachspielen, Verlauf des Kontostands | `simulator.test.js` |
 | YouTube-Links erkennen | `youtube.test.js` |
@@ -111,7 +113,9 @@ Welche Teile von CodeMirror gebündelt werden, steht in `tools/codemirror/entry.
 | 7. Sounds, Kontostand-Chart, Hintergrundmusik, Strategie-Skill | erledigt |
 | 8. Optimierung (Strategie- und Tischparameter), aufgeräumte Oberfläche | erledigt |
 | 9. Fortsetzen nicht-pleite Läufe, Sessions laden, Spin-Seiten, Code-Editor mit Falten | erledigt |
-| 10. Blackjack | offen |
+| 10. Weitere Strategien: Dutzend-Progression, Zwei Dutzende, Paroli, Labouchère, Oscar's Grind, James Bond | erledigt |
+| 11. Schneller rechnen: Engine entschlacken, klügere Suche in der Optimierung ([PERFORMANCE.md](PERFORMANCE.md)) | aufgeschoben |
+| 12. Blackjack | offen |
 
 ## Entschiedene Punkte
 - Oberfläche auf Deutsch, Code auf Englisch.
