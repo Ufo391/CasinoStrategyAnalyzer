@@ -430,3 +430,50 @@ test('strategien: Zwei Dutzende verdreifachen nach Fehlschlag, Auswahl gegen let
   const tight = played(c, [25, 25, 25], { startBankroll: 81, limits: { min: 1, max: 1000 } });
   assert.ok(tight.spins.every((s) => s.bets.every((b) => b.amount >= 1)));
 });
+
+test('strategien: Dutzend-Martingale verdoppelt (oder verdreifacht) nach Fehlschlag', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'dutzend-martingale.js');
+  assert.deepEqual(amounts(c, [1, 1, 1, 13, 13]), [10, 20, 40, 80, 10]);
+  assert.equal(played(c, [1, 1, 1, 13]).final, 1090, 'nach 3 Fehlschlägen: +2^3 + 1 Einheiten');
+  assert.deepEqual(amounts(c, [1, 1, 13], { params: { factor: 3 } }), [10, 30, 90]);
+  assert.deepEqual(amounts(c, [1, 1, 1, 1], { limits: { min: 1, max: 50 } }), [10, 20, 40, 10], 'über dem Maximum neue Serie');
+  assert.deepEqual(played(c, [1], { params: { kind: 'kolonne', field: 1 } }).spins[0].bets[0].type, 'kolonne');
+});
+
+test('strategien: Romanovsky deckt 32 Zahlen ab, Treffer +1, Fehlschlag −8 Einheiten', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'romanovsky.js');
+  const r = played(c, [5, 27, 25, 0, 20]);
+  assert.deepEqual(r.spins.map((s) => s.bets.reduce((a, b) => a + b.payout, 0)), [10, -80, 10, -80, 10]);
+  const covered = new Set();
+  for (const b of r.spins[0].bets) for (const n of coveredBy(b)) covered.add(n);
+  assert.equal(covered.size, 32);
+  for (const n of [0, 27, 30, 33, 36]) assert.ok(!covered.has(n), `${n} frei`);
+  // Andere Dutzende: Corner im ersten Dutzend
+  const other = played(c, [1], { params: { dozens: '2+3' } }).spins[0].bets;
+  assert.deepEqual(other.filter((b) => b.type === 'corner').map((b) => b.fields), [[1, 2, 4, 5], [7, 8, 10, 11]]);
+  // Knappes Guthaben: im Verhältnis verkleinert, nichts über dem Guthaben
+  const tight = played(c, [27], { startBankroll: 40 });
+  assert.ok(tight.spins[0].bets.reduce((a, b) => a + b.amount, 0) <= 40);
+});
+
+test('strategien: Grand Martingale verdoppelt plus eine Einheit', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'grand-martingale.js');
+  assert.deepEqual(amounts(c, [B, B, B, R, R]), [10, 30, 70, 150, 10]);
+  assert.equal(played(c, [B, B, B, R]).final, 1040, '+1 Einheit je Runde der Serie');
+  assert.deepEqual(amounts(c, [B, B, B], { limits: { min: 1, max: 50 } }), [10, 30, 10]);
+  assert.deepEqual(amounts(c, [0, B], { rule: 'en_prison' }), [10, 10], 'gefangener Einsatz zählt nicht');
+});
+
+test('strategien: 1-3-2-6 nach Gewinnen, zurück nach viertem Gewinn oder Verlust', async ({ readText }) => {
+  const c = await loadBuiltin(readText, '1-3-2-6.js');
+  assert.deepEqual(amounts(c, [R, R, R, R, R, R, B, R]), [10, 30, 20, 60, 10, 30, 20, 10]);
+  assert.equal(played(c, [R, R, R, R]).final, 1120, 'volle Serie +12 Einheiten');
+  assert.equal(played(c, [R, R, R, B]).final, 1000, 'Verlust im vierten Spin: ±0');
+  assert.deepEqual(amounts(c, [R, R], { limits: { min: 1, max: 20 } }), [10, 10], 'über dem Maximum zurück auf 1');
+});
+
+test("strategien: Contra-D'Alembert +1 nach Gewinn, −1 nach Verlust", async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'contra-dalembert.js');
+  assert.deepEqual(amounts(c, [R, R, R, B, B, B, B]), [10, 20, 30, 40, 30, 20, 10]);
+  assert.deepEqual(amounts(c, [B, B, R]), [10, 10, 10], 'nie unter 1 Einheit');
+});

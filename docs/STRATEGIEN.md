@@ -66,7 +66,7 @@ Eine Wette ist `{ type, fields, amount }`. `type` ist ein Code aus [SPIELE.md](S
 - Fehler in `init`, `nextBets` oder `onResult` brechen die Simulation ab. Die Oberfläche zeigt Meldung, Zeile, Lauf und Spin.
 
 ## Mitgelieferte Beispiele
-Flat, Martingale, D'Alembert, Fibonacci, Paroli, Labouchère und Oscar's Grind setzen auf eine einfache Chance (`betType`, Standard `rot`). Alle setzen höchstens das verfügbare Guthaben. „Einheit“ heißt Basiseinsatz.
+Flat, Martingale, Grand Martingale, D'Alembert, Contra-D'Alembert, Fibonacci, Paroli, 1-3-2-6, Labouchère und Oscar's Grind setzen auf eine einfache Chance (`betType`, Standard `rot`). Alle setzen höchstens das verfügbare Guthaben. „Einheit“ heißt Basiseinsatz.
 
 | Datei | Strategie |
 |---|---|
@@ -76,11 +76,16 @@ Flat, Martingale, D'Alembert, Fibonacci, Paroli, Labouchère und Oscar's Grind s
 | `fibonacci.js` | Einsatz nach Fibonacci-Folge: nach Verlust einen Schritt vor, nach Gewinn zwei zurück |
 | `trinity.js` | Martingale-Variante auf 2:1-Wetten, siehe unten |
 | `dutzend-progression.js` | ein Dutzend oder eine Kolonne (2:1), Einsatz 1, 1, 2, 3, 4, 6, 9, 14 … Einheiten: jeder Treffer holt die Serie mit +1 Einheit zurück |
+| `dutzend-martingale.js` | ein Dutzend oder eine Kolonne, nach Fehlschlag mal 2 (oder 3), nach Treffer zurück |
 | `zwei-dutzende.js` | zwei Dutzende oder Kolonnen (24 Zahlen), je Wette 1, 3, 9, 27 … Einheiten, Treffer beendet die Serie |
 | `paroli.js` | umgekehrtes Martingale: nach Gewinn verdoppeln, nach drei Gewinnen (`maxWins`) oder einem Verlust zurück |
 | `labouchere.js` | Streichsystem mit Startliste (`sequence`, Standard 1, 2, 3, 4) |
 | `oscars-grind.js` | je Serie +1 Einheit: nach Gewinn eine Einheit mehr, nach Verlust gleich |
+| `romanovsky.js` | zwei Dutzende (je 3 Einheiten) und zwei Corner im dritten (je 1): 32 von 37 Zahlen, Treffer +1, Fehlschlag −8 Einheiten |
 | `james-bond.js` | festes Muster 14 / 5 / 1 Einheiten auf Passe, Sixline 13–18 und Null, optional verdoppeln nach Verlust (`progression`) |
+| `grand-martingale.js` | nach Verlust verdoppeln plus eine Einheit (1, 3, 7, 15 …), nach Gewinn zurück |
+| `1-3-2-6.js` | nach Gewinnen 1, 3, 2, 6 Einheiten, nach dem vierten Gewinn oder einem Verlust zurück |
+| `contra-dalembert.js` | nach Gewinn eine Einheit mehr, nach Verlust eine weniger (mindestens 1) |
 | `custom-example.js` | Vorlage, die alle Felder zeigt: nach X gleichen Farben auf die Gegenfarbe, dazu das am längsten fehlende Dutzend |
 
 Bei En Prison zählt ein gefangener Einsatz für die Progressionen weder als Gewinn noch als Verlust.
@@ -110,29 +115,39 @@ Alle mit den üblichen Regeln; Abweichungen und Grenzfälle stehen auch als Komm
 
 - **Dutzend-Progression:** setzt immer auf dasselbe Dutzend (`kind` = `dutzend` oder `kolonne`, `field` = 1, 2 oder 3). Einsatz in Einheiten = aufgerundet (Verlust der Serie + 1) / 2, ergibt 1, 1, 2, 3, 4, 6, 9, 14, 21, 31, 47 … Ein Treffer zahlt 2:1 und holt damit alle Verluste der Serie plus mindestens 1 Einheit zurück. Null verliert. Über dem Tischmaximum beginnt eine neue Serie.
 - **Zwei Dutzende:** zwei Dutzende oder Kolonnen mit gleichem Einsatz (`choice`: `1+2`, `1+3`, `2+3` oder `gegen letztes` = die beiden, die zuletzt nicht kamen; nach Null bleibt die vorige Wahl). Treffer netto +1 Einsatz, Fehlschlag −2 Einsätze. Nach einem Fehlschlag mal `factor` (Standard 3), dann bringt jeder Treffer +1 Einheit über den Rückstand. Reicht das Guthaben nicht für zwei Wetten über dem Tischminimum, geht der Rest auf ein Dutzend.
+- **Dutzend-Martingale:** dieselbe Wette wie die Dutzend-Progression, aber nach jedem Fehlschlag mal `factor` (2 oder 3): 1, 2, 4, 8 … bzw. 1, 3, 9, 27 … Ein Treffer nach n Fehlschlägen bringt bei Faktor 2 +2ⁿ + 1 Einheiten. Über dem Tischmaximum neue Serie.
+- **Romanovsky:** je Runde 8 Einheiten: 3 auf jedes von zwei Dutzenden (`dozens`: `1+2`, `1+3`, `2+3`), je 1 auf zwei Corner im dritten Dutzend, die dessen erste beiden Kolonnen abdecken (bei `1+2`: 25/26/28/29 und 31/32/34/35). 32 von 37 Zahlen bringen +1 Einheit, die übrigen 5 (bei `1+2`: 0, 27, 30, 33, 36) kosten 8 Einheiten. Ohne Progression; zu wenig Guthaben oder Tischmaximum verkleinern das Muster im Verhältnis.
+- **Grand Martingale:** nach Verlust doppelter Einsatz plus eine Einheit (1, 3, 7, 15, 31 …), nach Gewinn zurück. Ein Gewinn bringt +1 Einheit je Runde der Serie. Über dem Tischmaximum neue Serie.
+- **1-3-2-6:** nach Gewinnen 1, 3, 2, 6 Einheiten; nach dem vierten Gewinn (+12 Einheiten) oder einem Verlust zurück auf 1. Eine Serie kostet höchstens 2 Einheiten.
+- **Contra-D'Alembert:** nach Gewinn eine Einheit mehr, nach Verlust eine weniger, nie unter 1 Einheit. Über dem Tischmaximum zurück auf 1.
 - **Paroli:** nach Gewinn verdoppeln (Gewinn stehen lassen), nach `maxWins` Gewinnen in Folge (Standard 3, also +7 Einheiten) oder nach einem Verlust zurück auf 1 Einheit. Über dem Tischmaximum zurück auf 1 Einheit.
 - **Labouchère:** Einsatz = erste + letzte Zahl der Liste (bei einer Zahl diese). Gewinn streicht beide, Verlust hängt den Einsatz hinten an. Leere Liste: Summe der Startliste gewonnen, Liste beginnt neu. Über dem Tischmaximum beginnt die Liste neu (Rückstand abgeschrieben).
 - **Oscar's Grind:** Serie mit 1 Einheit. Gewinn: eine Einheit mehr, aber höchstens so viel, dass ein weiterer Gewinn die Serie mit +1 Einheit abschließt. Verlust: Einsatz bleibt. Serienergebnis ist die tatsächliche Änderung des Kontostands (La Partage und En Prison zählen dadurch richtig).
 - **James Bond:** je Runde 20 Einheiten: 14 auf Passe (19–36), 5 auf die Sixline 13–18, 1 auf die Null; deckt 25 von 37 Zahlen ab. Ergebnis bei Einheit 10: 19–36 +80, 13–18 +100, 0 +160, 1–12 −200. Mit `progression` = `verdoppeln` wird nach einer Verlustrunde verdoppelt, bis Tischmaximum oder Guthaben nicht mehr reichen. Zu wenig Guthaben oder Tischmaximum: das Muster wird im Verhältnis verkleinert, Teile unter dem Tischminimum entfallen.
-- **La Partage / En Prison** gelten nur für einfache Chancen. Ein halber Verlust (La Partage) zählt für Paroli und Labouchère als Verlust; ein gefangener Einsatz (En Prison) zählt weder als Gewinn noch als Verlust.
+- **La Partage / En Prison** gelten nur für einfache Chancen. Ein halber Verlust (La Partage) zählt für Paroli, Labouchère, Grand Martingale, 1-3-2-6 und Contra-D'Alembert als Verlust; ein gefangener Einsatz (En Prison) zählt weder als Gewinn noch als Verlust.
 
 ### Vergleich mit gleichen Einstellungen
-Alle Strategien mit denselben Einstellungen: Startkapital 1.000, Basiseinsatz 10, Tischlimit 1–1.000, europäisch ohne Sonderregel, 2.000 Läufe, Seed 1. Nachrechnen lässt sich das in der App mit genau diesen Werten. Bei 2.000 Läufen schwanken Anteile um etwa ±1 bis 2 Prozentpunkte; kleinere Unterschiede sind Zufall. James Bond setzt je Runde 20 Einheiten (200), alle anderen beginnen mit 1 Einheit (Trinity verteilt sie auf 12 Zahlen).
+Alle Strategien mit denselben Einstellungen: Startkapital 1.000, Basiseinsatz 10, Tischlimit 1–1.000, europäisch ohne Sonderregel, 2.000 Läufe, Seed 1. Nachrechnen lässt sich das in der App mit genau diesen Werten. Bei 2.000 Läufen schwanken Anteile um etwa ±1 bis 2 Prozentpunkte; kleinere Unterschiede sind Zufall. James Bond setzt je Runde 20 Einheiten (200), Romanovsky 8 Einheiten (80), Zwei Dutzende 2 Einheiten; alle anderen beginnen mit 1 Einheit (Trinity verteilt sie auf 12 Zahlen).
 
 **A: Lauf endet bei Pleite oder nach 200 Spins**
 
 | Strategie | Ø Ende | Median | Pleite | im Plus | Ø Peak | Peak ≥ 1.500 | Ø Spins | Ø Drawdown |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Trinity | 883 | 0 | 74,7 % | 23,8 % | 2.204 | 61,1 % | 101 | 89,0 % |
-| Martingale | 854 | 590 | 45,8 % | 39,1 % | 1.609 | 59,1 % | 144 | 71,8 % |
 | Dutzend-Progression | 960 | 155 | 49,9 % | 48,3 % | 1.696 | 63,6 % | 143 | 73,9 % |
+| Dutzend-Martingale | 930 | 0 | 73,8 % | 24,6 % | 2.427 | 59,9 % | 90 | 90,0 % |
 | Zwei Dutzende | 769 | 0 | 58,6 % | 38,5 % | 1.639 | 54,9 % | 135 | 77,0 % |
-| Paroli | 916 | 910 | 0,0 % | 36,9 % | 1.176 | 4,8 % | 200 | 32,7 % |
-| Labouchère | 758 | 0 | 75,6 % | 23,5 % | 2.090 | 61,2 % | 97 | 90,4 % |
-| Oscar's Grind | 849 | 1.190 | 31,2 % | 60,7 % | 1.275 | 3,7 % | 172 | 58,4 % |
+| Romanovsky | 582 | 570 | 15,2 % | 19,8 % | 1.166 | 5,0 % | 192 | 62,4 % |
 | James Bond | 490 | 0 | 76,4 % | 19,2 % | 1.886 | 54,8 % | 96 | 92,8 % |
+| Martingale | 854 | 590 | 45,8 % | 39,1 % | 1.609 | 59,1 % | 144 | 71,8 % |
+| Grand Martingale | 828 | 0 | 58,8 % | 35,8 % | 1.883 | 60,9 % | 125 | 81,4 % |
+| Labouchère | 758 | 0 | 75,6 % | 23,5 % | 2.090 | 61,2 % | 97 | 90,4 % |
 | Fibonacci | 891 | 1.260 | 31,4 % | 63,1 % | 1.292 | 5,8 % | 168 | 56,1 % |
 | D'Alembert | 748 | 0 | 53,0 % | 40,5 % | 1.551 | 52,7 % | 147 | 77,9 % |
+| Oscar's Grind | 849 | 1.190 | 31,2 % | 60,7 % | 1.275 | 3,7 % | 172 | 58,4 % |
+| Paroli | 916 | 910 | 0,0 % | 36,9 % | 1.176 | 4,8 % | 200 | 32,7 % |
+| 1-3-2-6 | 902 | 890 | 0,3 % | 35,9 % | 1.217 | 9,8 % | 200 | 38,6 % |
+| Contra-D'Alembert | 646 | 200 | 40,3 % | 21,3 % | 1.861 | 47,9 % | 195 | 88,6 % |
 | Flat | 948 | 940 | 0,0 % | 33,6 % | 1.084 | 0,0 % | 200 | 18,1 % |
 
 **B: Lauf endet bei Pleite oder bei 2.000 (Kapital verdoppelt)**, höchstens 100.000 Spins
@@ -140,24 +155,32 @@ Alle Strategien mit denselben Einstellungen: Startkapital 1.000, Basiseinsatz 10
 | Strategie | Ø Ende | Median | Pleite | Ziel erreicht | Ø Peak | Peak ≥ 1.500 | Ø Spins | Ø Drawdown |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Trinity | 920 | 0 | 57,0 % | 43,0 % | 1.692 | 61,1 % | 63 | 74,4 % |
-| Martingale | 828 | 0 | 58,6 % | 41,4 % | 1.633 | 60,3 % | 172 | 74,8 % |
 | Dutzend-Progression | 959 | 0 | 52,2 % | 47,9 % | 1.678 | 65,0 % | 144 | 73,2 % |
+| Dutzend-Martingale | 960 | 0 | 55,0 % | 45,0 % | 1.688 | 59,9 % | 35 | 71,8 % |
 | Zwei Dutzende | 799 | 0 | 60,1 % | 39,9 % | 1.617 | 58,3 % | 139 | 74,2 % |
-| Paroli | 172 | 0 | 91,5 % | 8,6 % | 1.370 | 29,1 % | 1.809 | 95,2 % |
-| Labouchère | 854 | 0 | 57,4 % | 42,7 % | 1.633 | 61,2 % | 55 | 76,5 % |
-| Oscar's Grind | 679 | 0 | 66,1 % | 34,0 % | 1.569 | 53,4 % | 371 | 84,5 % |
+| Romanovsky | 15 | 0 | 99,3 % | 0,8 % | 1.195 | 8,7 % | 464 | 99,4 % |
 | James Bond | 703 | 0 | 65,4 % | 34,6 % | 1.584 | 54,8 % | 55 | 80,7 % |
+| Martingale | 828 | 0 | 58,6 % | 41,4 % | 1.633 | 60,3 % | 172 | 74,8 % |
+| Grand Martingale | 878 | 0 | 56,3 % | 43,7 % | 1.648 | 61,1 % | 94 | 72,8 % |
+| Labouchère | 854 | 0 | 57,4 % | 42,7 % | 1.633 | 61,2 % | 55 | 76,5 % |
 | Fibonacci | 735 | 0 | 63,2 % | 36,8 % | 1.596 | 56,3 % | 363 | 79,9 % |
 | D'Alembert | 700 | 0 | 65,3 % | 34,8 % | 1.582 | 53,2 % | 159 | 83,0 % |
+| Oscar's Grind | 679 | 0 | 66,1 % | 34,0 % | 1.569 | 53,4 % | 371 | 84,5 % |
+| Paroli | 172 | 0 | 91,5 % | 8,6 % | 1.370 | 29,1 % | 1.809 | 95,2 % |
+| 1-3-2-6 | 279 | 0 | 86,2 % | 13,9 % | 1.426 | 37,4 % | 1.417 | 92,5 % |
+| Contra-D'Alembert | 743 | 0 | 64,3 % | 35,8 % | 1.594 | 53,1 % | 179 | 82,2 % |
 | Flat | 8 | 0 | 99,6 % | 0,4 % | 1.176 | 5,8 % | 3.633 | 99,7 % |
 
 Was sich daraus ablesen lässt:
-- **Ziel erreichen hängt vom Umsatz ab.** Im Mittel verliert man den Hausvorteil (2,7 % europäisch) auf alles, was man insgesamt setzt. Wer mit wenigen, großen Einsätzen zum Ziel kommt, verdoppelt öfter: Dutzend-Progression 47,9 %, Trinity 43,0 %, Labouchère 42,6 %, Martingale 41,4 %. Flat (0,4 %) und Paroli (8,6 %) setzen lange kleine Beträge und werden vom Hausvorteil zermürbt. Zum Vergleich: alles auf einmal auf Rot ergäbe 48,6 % (18 von 37). Über 50 % kommt beim Verdoppeln keine Strategie, weil der erwartete Endstand immer unter dem Startkapital liegt.
-- **Trinity** hat in A den höchsten Ø Peak (2.204) und viele große Peaks (61,1 % ab 1.500), aber auch die höchste Pleite-Quote der Progressionen (74,7 %) und Ø Drawdown 89 %. Das Profil ähnelt Labouchère.
-- **Dutzend-Progression** setzt wie Trinity auf 2:1-Wetten mit 12 Zahlen, steigt aber nach jedem Verlust nur leicht (1, 1, 2, 3, 4, 6 …) statt alle zwei Runden zu verdreifachen. In A ist sie deutlich seltener pleite (49,9 % statt 74,7 %) bei ähnlich vielen großen Peaks (63,6 %), in B erreicht sie das Ziel am häufigsten. Ein Ansatz für eine Trinity-Variante: flachere Stufen.
-- **Zwei Dutzende** trifft öfter (24 Zahlen), gewinnt aber je Treffer nur 1 Einsatz; das Verdreifachen kostet mehr, als die Trefferquote bringt (Pleite 58,6 % in A).
-- **Oscar's Grind** und **Fibonacci** enden in A am häufigsten im Plus (60,7 % und 63,1 %, Median über 1.000), aber mit kleinen Gewinnen: große Peaks sind selten (3,6 % und 5,8 %). Viele kleine Gewinne, seltene große Verluste.
-- **James Bond** setzt pro Runde das 20-fache und ist dadurch schnell entschieden; ohne Progression liegt es beim Verdoppeln (B) mit 34,6 % im Mittelfeld.
+- **Ziel erreichen hängt vom Umsatz ab.** Im Mittel verliert man den Hausvorteil (2,7 % europäisch) auf alles, was man insgesamt setzt. Wer mit wenigen, großen Einsätzen zum Ziel kommt, verdoppelt öfter: Dutzend-Progression 47,9 %, Dutzend-Martingale 45,0 %, Grand Martingale 43,7 %, Trinity 43,0 %. Flat (0,4 %), Romanovsky (0,8 %), Paroli (8,6 %) und 1-3-2-6 (13,9 %) setzen lange kleine Beträge und werden vom Hausvorteil zermürbt. Zum Vergleich: alles auf einmal auf Rot ergäbe 48,6 % (18 von 37). Über 50 % kommt beim Verdoppeln keine Strategie, weil der erwartete Endstand immer unter dem Startkapital liegt.
+- **Gleiche Wette, unterschiedlich steile Progression:** Trinity, Dutzend-Progression und Dutzend-Martingale setzen alle 2:1 auf 12 Zahlen. In A:
+  - Dutzend-Progression (1, 1, 2, 3, 4, 6 … nur so viel, dass ein Treffer +1 Einheit bringt): Pleite 49,9 %, große Peaks 63,6 %, Ø Peak 1.696.
+  - Trinity (B, B, 3B, 3B, 9B …): Pleite 74,7 %, große Peaks 61,1 %, Ø Peak 2.204.
+  - Dutzend-Martingale (1, 2, 4, 8 …): Pleite 73,8 %, große Peaks 59,9 %, Ø Peak 2.427.
+  Die steileren Progressionen (Trinity, Dutzend-Martingale) erreichen höhere Peaks, sind aber rund 1,5-mal so oft pleite wie die flache; der Anteil großer Peaks bleibt fast gleich. Zwischen Trinity und Dutzend-Martingale liegen die Pleite-Quoten im Rahmen der Schwankung. Ein Ansatz für eine Trinity-Variante: flachere Stufen, wenn das Ziel „oft einen großen Peak, selten pleite“ ist.
+- **Viele Zahlen abdecken heißt nicht sicher.** Romanovsky trifft in 32 von 37 Spins, gewinnt aber je Treffer nur 1 Einheit und verliert bei einem Fehlschlag 8. In A ist es selten pleite (15,2 %), endet aber im Mittel mit am tiefsten (582, nur James Bond liegt mit 490 darunter) – der Hausvorteil auf 8 Einheiten je Runde. Zwei Dutzende (24 Zahlen) liegt dazwischen.
+- **Positive Progressionen** (Paroli, 1-3-2-6) sind in 200 Spins fast nie pleite und verlieren wenig, bringen aber selten große Peaks (4,8 % und 9,8 %). Contra-D'Alembert ist die Ausnahme: ohne Obergrenze wächst der Einsatz in Gewinnphasen stark, Pleite 40,3 %.
+- **Oscar's Grind** und **Fibonacci** enden in A am häufigsten im Plus (60,7 % und 63,1 %, Median über 1.000), aber mit kleinen Gewinnen: große Peaks sind selten (3,7 % und 5,8 %).
 - Keine Strategie hat einen positiven Erwartungswert: Ø Ende liegt bei allen unter dem Startkapital. Die Systeme verschieben nur, wie sich Gewinne und Verluste verteilen.
 
 ## Verwaltung im Browser

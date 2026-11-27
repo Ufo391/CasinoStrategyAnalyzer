@@ -13,7 +13,7 @@ Casinospiele im Schnelldurchlauf simulieren und Einsatzstrategien anhand ihres E
 - **Fortsetzen:** Läufe, die nicht pleite sind, mit denselben Einstellungen weiterspielen, bis keiner mehr Geld hat.
 - **Sessions laden:** Jede Simulation aus dem Vergleich wieder anzeigen, mit allen Charts und Auswertungen, und weiter fortsetzen.
 - **Einstellungen:** Hintergrundmusik per YouTube-Link, Soundeffekte (Jeton setzen/entfernen, Gewinn, Verlust), eigene Jetons mit Aktiv-Schalter.
-- **Strategien:** Als JavaScript im Browser schreiben (Editor mit Syntax-Hervorhebung und Falten wie in VS Code), prüfen, speichern, als `.js` oder `.json` herunter- und wieder hochladen. Mitgeliefert: Flat, Martingale, D'Alembert, Fibonacci, Trinity, Dutzend-Progression, Zwei Dutzende, Paroli, Labouchère, Oscar's Grind, James Bond und eine Vorlage. Ein Vergleich mit gleichen Einstellungen steht in [docs/STRATEGIEN.md](docs/STRATEGIEN.md).
+- **Strategien:** Als JavaScript im Browser schreiben (Editor mit Syntax-Hervorhebung und Falten wie in VS Code), prüfen, speichern, als `.js` oder `.json` herunter- und wieder hochladen. Mitgeliefert: Flat, Martingale, Grand Martingale, D'Alembert, Contra-D'Alembert, Fibonacci, Trinity, Dutzend-Progression, Dutzend-Martingale, Zwei Dutzende, Romanovsky, Paroli, 1-3-2-6, Labouchère, Oscar's Grind, James Bond und eine Vorlage. Ein Vergleich mit gleichen Einstellungen steht in [docs/STRATEGIEN.md](docs/STRATEGIEN.md).
 
 ## Lokal starten
 ```sh
