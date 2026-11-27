@@ -5,12 +5,14 @@
 2. Worker startet. Pro Lauf werden Spins ausgeführt, bis die Ende-Bedingung greift.
 3. Fortschritt wird angezeigt (Lauf, Spins, Dauer, geschätzte Restzeit). Abbrechen ist jederzeit möglich.
 4. Ergebnis wird ausgewertet und kann exportiert werden. Jede fertige Simulation landet in der Vergleichsliste.
+5. Läufe, die nicht pleite sind, lassen sich beliebig oft weiterspielen (siehe [Fortsetzen](#fortsetzen)).
 
 Welche Einstellungen für ein Ziel am besten oder schlechtesten funktionieren, sucht der Bereich **Optimierung** automatisch (siehe [OPTIMIERUNG.md](OPTIMIERUNG.md)). Er übernimmt die fixen Werte aus diesem Formular.
 
 ## Aufbau der Oberfläche
 - **Formular** in aufklappbaren Abschnitten: Strategie, Spiel und Tisch, Lauf-Ende, Läufe und Seed, Erweitert (Debug und Verlauf aufzeichnen). Zugeklappt zeigt jeder Abschnitt eine Zusammenfassung, z. B. „Europäisch · La Partage · Start 1.000 · Basis 10 · Tisch 1–1.000“. Welche Abschnitte offen sind, merkt sich der Browser. Ist der Debug-Modus aktiv, zeigt „Erweitert“ einen roten Hinweis.
 - **Ergebnis** in Reitern: Übersicht (Kennzahlen und Ende-Gründe), Verteilung, Peaks & Drawdowns, Einzellauf, Export. Ein Reiter wird erst beim ersten Öffnen berechnet; der zuletzt gewählte bleibt ausgewählt.
+- **Würfel neben „Simulation starten“:** setzt einen neuen zufälligen Seed, ohne den Abschnitt „Läufe und Seed“ aufzuklappen. Der Würfel im Abschnitt selbst bleibt.
 - **Vergleich** als aufklappbare Karte unter dem Ergebnis, mit Anzahl der Einträge.
 
 ## Ende-Bedingungen (variabel)
@@ -49,7 +51,8 @@ Sind mehrere Bedingungen gleichzeitig erfüllt, gilt diese Reihenfolge: Pleite, 
 - Verteilung der Endkontostände: Wie viele Läufe endeten mit welchem Kontostand? Orange = unter dem Startkapital (Verlust), blau = darüber (Gewinn), dazu eine Linie beim Startkapital. Auch als Tabelle.
   - Gibt es nur wenige verschiedene Endstände (höchstens 12), steht für jeden Wert ein eigener Balken mit Anzahl und Anteil. Beispiel: Mit „Pleite“ plus „Zielkapital 2000“ endet jeder Lauf bei 0 oder bei 2.000, also zwei Balken. Nur mit „Pleite“ endet jeder Lauf bei 0, also ein Balken.
   - Sonst ein Histogramm mit runden Klassengrenzen (z. B. 0–100, 100–200). Ein Balken zählt die Läufe, deren Endkontostand im Bereich liegt (untere Grenze eingeschlossen).
-- Peaks und Drawdowns (siehe unten): Anzahl der Läufe mit großem bzw. flachem Peak und Drawdown, Schwellen frei einstellbar.
+- Nicht pleite: Anzahl der Läufe, die noch Geld haben (mindestens das Tischminimum) und deshalb fortgesetzt werden können.
+- Peaks, Drawdowns und Endkontostand (siehe unten): Anzahl der Läufe über einstellbaren Schwellen.
 - Einzellauf (siehe unten): Kontostand eines beliebigen Laufs als Linien-Chart, durchblätterbar nach Laufnummer oder als Rangliste.
 
 ## Begriffe
@@ -61,15 +64,17 @@ Sind mehrere Bedingungen gleichzeitig erfüllt, gilt diese Reihenfolge: Pleite, 
 
 Beispiel: Ein Lauf steigt von 1.000 auf 4.160 und endet bei 0. Peak 4.160, Drawdown 4.160 € (100 %), Endkontostand 0.
 
-## Peaks und Drawdowns
-Zwei Zählungen über alle Läufe der Auswertung. Die Schwellen lassen sich nach der Simulation ändern, ohne neu zu rechnen; sie werden im Browser gespeichert.
-- **Großer Peak ab X % über Startkapital** (Standard 50 %): Läufe, deren Höchststand mindestens Startkapital × (1 + X %) erreichte, zählen als groß, die übrigen als flach. Bei 1.000 Startkapital und 50 % also ab 1.500.
+## Peaks, Drawdowns und Endkontostand
+Drei Zählungen über alle Läufe der Auswertung (Reiter „Peaks & Drawdowns“). Die Schwellen lassen sich nach der Simulation ändern, ohne neu zu rechnen; sie werden im Browser gespeichert.
+- **Großer Peak ab X €** (Standard: 1,5 × Startkapital): Läufe, deren Höchststand mindestens X € erreichte, zählen als groß, die übrigen als flach. Der Hinweis nennt, wie viel Prozent über dem Startkapital das ist.
 - **Großer Drawdown ab Y % vom Höchststand** (Standard 50 %): Läufe, deren Kontostand irgendwann um mindestens Y % unter einen vorherigen Höchststand fiel, zählen als groß, die übrigen als flach.
-- Ein dünner Balken zeigt das Verhältnis groß zu flach.
+- **Endkontostand ab Z €** (Standard: Startkapital): Läufe, die mit mindestens Z € endeten, und die übrigen.
+- Ein dünner Balken zeigt jeweils das Verhältnis.
 
 ## Einzellauf
-- Linien-Chart des Kontostands über alle Spins eines Laufs, dazu die Spins mit Wetten, Gewinn und Kontostand (erste 300). Die Kopfzeile nennt Seed, Ende-Grund, Spins, Endkontostand, Peak und größten Drawdown.
-- **Reihenfolge:** Laufnummer oder eine Rangliste: höchster Peak, höchster Endstand, niedrigster Endstand, größter Drawdown (€ oder %), meiste Spins. Bei Gleichstand kommt die kleinere Laufnummer zuerst. Ranglisten enthalten nur Läufe der Auswertung (ohne Debug-Läufe, außer sie sind eingeschlossen).
+- Linien-Chart des Kontostands über alle Spins eines Laufs. Die Kopfzeile nennt Seed, Ende-Grund, Spins, Endkontostand, Peak, größten Drawdown und bei fortgesetzten Läufen die Zahl der Abschnitte.
+- **Spins seitenweise:** Unter dem Chart stehen alle Spins des Laufs mit Wetten, Gewinn und Kontostand, aufgeteilt in Seiten (50, 100, 300 oder 1.000 je Seite). « ‹ › » blättern, das Feld „Seite“ springt direkt, das Feld „Spin“ springt zur Seite mit diesem Spin und hebt ihn hervor. Spins ohne gespeicherten Verlauf werden für die gewünschte Seite im Hintergrund nachgespielt; der Lauf wird dafür nur bis zum Ende der Seite gerechnet.
+- **Reihenfolge:** Laufnummer, „Nicht pleite“ (nur Läufe, die noch Geld haben, nach Laufnummer) oder eine Rangliste: höchster Peak, höchster Endstand, niedrigster Endstand, größter Drawdown (€ oder %), meiste Spins. Bei Gleichstand kommt die kleinere Laufnummer zuerst. Ranglisten enthalten nur Läufe der Auswertung (ohne Debug-Läufe, außer sie sind eingeschlossen).
 - **Blätterleiste:** springt zum ersten (« ), vorherigen (‹), nächsten (›) oder letzten (») Eintrag der gewählten Reihenfolge und zeigt den Lauf sofort an. Dazwischen steht die Laufnummer bzw. der Platz zum direkten Eingeben. Pfeiltasten links/rechts blättern, wenn die Leiste den Fokus hat.
 - **Top-Liste:** Bei einer Rangliste stehen die ersten X Läufe (Standard 10, höchstens 100) mit ihrem Wert darunter; ein Klick zeigt den Lauf.
 - Läufe ohne gespeicherten Verlauf werden mit ihrem Seed im Hintergrund exakt nachgespielt.
@@ -81,11 +86,24 @@ Zwei Zählungen über alle Läufe der Auswertung. Die Schwellen lassen sich nach
 - **Bester Lauf** = höchster Endkontostand, **schlechtester Lauf** = niedrigster Endkontostand. Es zählt nur der Stand am Ende, nicht der Verlauf. Der beste Lauf ist also nicht unbedingt der mit dem höchsten Peak: Ein Lauf kann zwischendurch auf 4.000 steigen und trotzdem bei 0 enden. Für den höchsten Zwischenstand gibt es die Rangliste „Höchster Peak“.
 - Enden viele Läufe mit demselben Wert (typisch: viele Pleiten mit 0), ist der „schlechteste“ einfach der erste davon; die Kennzahl zeigt dann „einer von N“. Aussagekräftiger ist dann die Rangliste „Größter Drawdown“ oder die Verteilung der Endkontostände.
 
-## Vergleich
-Jede fertige Simulation wird mit Strategie, Parametern, Einstellungen und Kennzahlen in einer Liste gespeichert (die letzten 30, im Browser). „Übernehmen“ lädt die Einstellungen eines Eintrags zurück in das Formular, z. B. um eine Strategie mit demselben Seed gegen eine andere laufen zu lassen.
+## Fortsetzen
+Nach einer Simulation steht über den Reitern, wie viele Läufe nicht pleite sind, mit dem Knopf „… weiter simulieren“. Er spielt jeden dieser Läufe mit denselben Einstellungen und Ende-Bedingungen weiter, als ob mit dem aktuellen Kontostand eine neue Session begänne. Das geht so oft, bis kein Lauf mehr liquide ist.
+
+- **Nicht pleite (liquide):** Ende-Grund ist nicht „Pleite“ und der Kontostand ist mindestens das Tischminimum. Läufe, die mit Zielkapital, Spinzahl, Stop-Loss, Gewinnziel oder Sicherheitsgrenze endeten, zählen dazu.
+- **Ende-Bedingungen je Abschnitt:** Feste Spinzahl und Sicherheitsgrenze zählen ab dem Beginn des Abschnitts (100 Spins = 100 weitere Spins). Stop-Loss und Gewinnziel gelten ab dem Kontostand zu Beginn des Abschnitts. Das Zielkapital behält seinen Abstand zum Startkapital: Ziel 2.000 bei 1.000 Start heißt im nächsten Abschnitt „+1.000 ab dem aktuellen Stand“. Pleite beendet einen Lauf endgültig.
+- **Strategie und Zufall laufen weiter:** Der Lauf wird nicht neu gestartet. Die Strategie behält ihren Zustand (z. B. die Progression), sieht weiterhin das ursprüngliche Startkapital und bekommt die nächsten Zahlen derselben Kugelfolge. Technisch wird jeder fortgesetzte Lauf mit seinem Seed von vorn gespielt und läuft dann einen Abschnitt weiter; der erste Teil ist dadurch exakt derselbe.
+- **Auswertung:** Endkontostand, Spins, Peak und Drawdown gelten danach für den ganzen Lauf über alle Abschnitte. Alle Reiter, der Vergleich und der Export werden aktualisiert. Die Zusammenfassung (CSV) nennt je Lauf die Zahl der Abschnitte (`segments`).
+- Im Einzellauf zeigt die Reihenfolge „Nicht pleite“ genau diese Läufe.
+
+## Vergleich, Speichern und Laden
+Jede fertige Simulation wird mit Strategie, Parametern, Einstellungen und Kennzahlen in einer Liste gespeichert (die letzten 30, im Browser). Die Spalte „Liquide“ zeigt, wie viele Läufe nicht pleite sind.
+- **Laden** zeigt das Ergebnis dieser Session wieder an, mit allen Reitern, Charts, Einzelläufen und Export. Fortgesetzte Läufe sind dabei; nicht-pleite Läufe lassen sich auch nach dem Laden weiter fortsetzen. Das Ergebnis trägt den Hinweis „geladen“.
+- **Übernehmen** lädt nur die Einstellungen in das Formular, z. B. um eine Strategie mit demselben Seed gegen eine andere laufen zu lassen.
+- Gespeichert wird im Browser (IndexedDB): Einstellungen, der Strategie-Code zum Zeitpunkt der Simulation (spätere Änderungen an der Strategie verändern eine gespeicherte Session nicht), die Abschnitte je Lauf und das Ergebnis. Sessions mit mehr als 200.000 Läufen werden ohne Ergebnis gespeichert und beim Laden mit demselben Seed neu berechnet, mit identischem Ergebnis.
+- Entfernen (×) und „Leeren“ löschen auch die gespeicherten Daten. Einträge aus Versionen vor 0.4 haben keine gespeicherten Daten und lassen sich nur übernehmen.
 
 ## Verlauf aufzeichnen
-Der Verlauf je Spin wird nur für die ersten Läufe gespeichert (Standard: 5 Läufe, höchstens 100.000 Spins). Die Zusammenfassung enthält immer alle Läufe. Details in [EXPORT.md](EXPORT.md).
+Der Verlauf je Spin wird nur für die ersten Läufe gespeichert (Standard: 5 Läufe, höchstens 100.000 Spins). Die Zusammenfassung enthält immer alle Läufe. Wird ein aufgezeichneter Lauf fortgesetzt, wird sein Verlauf neu aufgezeichnet, solange die Grenze reicht. Details in [EXPORT.md](EXPORT.md).
 
 ## Debug-Modus
 - Ergebnisse lassen sich als Folge vorgeben, z. B. `31, 0, 00` (siehe [MANUELLES_SPIELEN.md](MANUELLES_SPIELEN.md)). Sie ersetzen die ersten Spins eines Laufs.

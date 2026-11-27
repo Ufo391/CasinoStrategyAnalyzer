@@ -1,11 +1,15 @@
-// Strategy editor: list, code editor with line numbers, check, save, upload, download.
+// Strategy editor: list, code editor, check, save, upload, download.
+// The code editor is CodeMirror (ui/code-editor.js), loaded when the tab is opened for the first time.
+// Until then, or if it cannot be loaded, a textarea with line numbers is used.
 import { $, h, download, toast } from './dom.js';
+import { createCodeEditor } from './code-editor.js';
 import * as store from './strategies.js';
 import { parseStrategyFile, strategyToJson } from '../engine/strategy-loader.js';
 import { BET_TYPES } from '../engine/games/roulette.js';
 
 let selectedId = null;
 let errorLine = null;
+let errorMessage = '';
 let tabMovesFocus = false;
 let onUseInSimulation = () => {};
 
@@ -13,9 +17,26 @@ function codeArea() {
   return $('#st-code');
 }
 
+/** Plain textarea with a line-number gutter: used until CodeMirror is loaded, or if it fails to load. */
+const textareaEditor = {
+  kind: 'textarea',
+  getValue: () => codeArea().value,
+  setValue(text) {
+    codeArea().value = text;
+    codeArea().scrollTop = 0;
+    renderGutter();
+  },
+  focus: () => codeArea().focus(),
+  goToLine: (line) => goToLineInTextarea(line),
+  setError: () => renderGutter(),
+};
+
+let ed = textareaEditor;
+let upgrade = null;
+
 function isDirty() {
   const item = store.get(selectedId);
-  return item ? codeArea().value !== item.code : false;
+  return item ? ed.getValue() !== item.code : false;
 }
 
 function slug(name) {
@@ -39,6 +60,10 @@ function renderGutter() {
 }
 
 function goToLine(line) {
+  ed.goToLine(line);
+}
+
+function goToLineInTextarea(line) {
   const area = codeArea();
   const lines = area.value.split('\n');
   if (!line || line < 1 || line > lines.length) return;
@@ -57,8 +82,9 @@ function setStatus(result) {
   status.textContent = '';
   status.className = 'status';
   errorLine = null;
+  errorMessage = '';
   if (!result) {
-    renderGutter();
+    ed.setError(null);
     return;
   }
   if (result.ok) {
@@ -68,12 +94,13 @@ function setStatus(result) {
   } else {
     status.classList.add('err');
     errorLine = result.error.line ?? null;
+    errorMessage = result.error.message;
     status.append(errorLine ? `Zeile ${errorLine}: ` : '', result.error.message);
     if (errorLine) {
       status.append(' ', h('button', { type: 'button', class: 'btn-link', onclick: () => goToLine(errorLine) }, 'Zur Zeile'));
     }
   }
-  renderGutter();
+  ed.setError(errorLine, errorMessage);
 }
 
 // ---------- list ----------
@@ -107,7 +134,7 @@ export function select(id, { line = null, force = false } = {}) {
   const item = store.get(id);
   if (!item) return;
   selectedId = id;
-  codeArea().value = item.code;
+  ed.setValue(item.code);
   setStatus(item.error ? { ok: false, error: item.error } : null);
   renderList();
   renderHeader();
@@ -117,7 +144,7 @@ export function select(id, { line = null, force = false } = {}) {
 // ---------- actions ----------
 
 async function check() {
-  const result = await store.checkCode(codeArea().value);
+  const result = await store.checkCode(ed.getValue());
   setStatus(result);
   if (!result.ok && result.error.line) goToLine(result.error.line);
   return result;
@@ -127,7 +154,7 @@ async function save() {
   const item = store.get(selectedId);
   const { item: saved, check: result } = await store.saveCode({
     id: item && !item.builtin ? item.id : null,
-    code: codeArea().value,
+    code: ed.getValue(),
     params: item && !item.builtin ? item.params : {},
   });
   selectedId = saved.id;
@@ -171,14 +198,14 @@ function remove() {
 
 function downloadJs() {
   const item = store.get(selectedId);
-  download(`${slug(item?.name)}.js`, codeArea().value, 'text/javascript');
+  download(`${slug(item?.name)}.js`, ed.getValue(), 'text/javascript');
 }
 
 function downloadJson() {
   const item = store.get(selectedId);
   if (!item) return;
   const params = store.effectiveParams(item);
-  download(`${slug(item.name)}.json`, strategyToJson({ name: item.name, params, code: codeArea().value }), 'application/json');
+  download(`${slug(item.name)}.json`, strategyToJson({ name: item.name, params, code: ed.getValue() }), 'application/json');
 }
 
 async function upload(event) {
@@ -260,8 +287,33 @@ function renderReference() {
 
 // ---------- init ----------
 
+/** Replaces the textarea by CodeMirror (once). Keeps the current text and error mark. */
+function upgradeEditor() {
+  if (upgrade) return upgrade;
+  const host = $('#st-editor');
+  const mount = h('div', { class: 'cm-host' });
+  host.append(mount);
+  upgrade = createCodeEditor(mount, { value: codeArea().value, onChange: renderHeader, label: 'Strategie-Code' })
+    .then((cmEditor) => {
+      // The textarea was in use while CodeMirror loaded: take over its current text.
+      if (cmEditor.getValue() !== codeArea().value) cmEditor.setValue(codeArea().value);
+      ed = cmEditor;
+      host.classList.add('with-codemirror');
+      $('#st-editor-tools').hidden = false;
+      ed.setError(errorLine, errorMessage);
+      return ed;
+    })
+    .catch((err) => {
+      console.warn('CodeMirror nicht geladen, einfacher Editor bleibt', err);
+      mount.remove();
+      return ed;
+    });
+  return upgrade;
+}
+
 export function openStrategy(id, line) {
   select(id, { line });
+  if (line) upgradeEditor().then(() => goToLine(line));
 }
 
 export function initEditor({ useInSimulation: useCallback }) {
@@ -298,6 +350,14 @@ export function initEditor({ useInSimulation: useCallback }) {
   $('#st-download-js').addEventListener('click', downloadJs);
   $('#st-download-json').addEventListener('click', downloadJson);
   $('#st-upload').addEventListener('change', upload);
+  $('#st-fold-all').addEventListener('click', () => ed.foldAll?.());
+  $('#st-unfold-all').addEventListener('click', () => ed.unfoldAll?.());
+  // CodeMirror is loaded when the strategy tab is opened for the first time.
+  const maybeUpgrade = () => {
+    if (location.hash === '#strategien') upgradeEditor();
+  };
+  window.addEventListener('hashchange', maybeUpgrade);
+  maybeUpgrade();
   store.subscribe(() => {
     renderList();
     renderHeader();

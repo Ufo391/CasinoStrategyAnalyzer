@@ -61,21 +61,23 @@ test('optimierung: Kandidat auf die Konfiguration anwenden und prüfen', () => {
 test('optimierung: Kennzahlen aus einer Simulation', () => {
   const r = runSimulation({ runs: 4, startBankroll: 100, end: { spins: 3 }, forced: { values: [1, 1, 2], scope: 'all', includeInStats: true } }, flat);
   // jeder Lauf: +10, +10, −10 → Peak 120, Ende 110, Drawdown 10/120
-  const m = computeMetrics(r, { spinMark: 3, peakPercent: 20, drawdownPercent: 10 });
+  const m = computeMetrics(r, { spinMark: 3, peakAmount: 120, finalAmount: 110, drawdownPercent: 10 });
   assert.equal(m.meanSpins, 3);
   assert.equal(m.medianSpins, 3);
   assert.equal(m.spinShare, 1);
   assert.equal(m.meanPeak, 120);
   assert.equal(m.maxPeak, 120);
   assert.close(m.meanPeakGain, 0.2);
-  assert.equal(m.peakShare, 1, 'Peak 120 ≥ 100 × 1,2');
+  assert.equal(m.peakShare, 1, 'Peak 120 ≥ 120 €');
+  assert.equal(m.finalShare, 1, 'Ende 110 ≥ 110 €');
+  assert.equal(computeMetrics(r, { finalAmount: 110.01 }).finalShare, 0);
   assert.equal(m.meanFinal, 110);
   assert.close(m.meanProfitPct, 0.1);
   assert.equal(m.profitRate, 1);
   assert.equal(m.bustRate, 0);
   assert.close(m.meanDrawdownPct, 10 / 120);
   assert.equal(m.largeDrawdownShare, 0, '8,3 % < 10 %');
-  assert.equal(computeMetrics(r, { peakPercent: 25 }).peakShare, 0);
+  assert.equal(computeMetrics(r, { peakAmount: 125 }).peakShare, 0);
   for (const key of Object.keys(METRICS)) assert.ok(key in m, `Kennzahl ${key}`);
 });
 

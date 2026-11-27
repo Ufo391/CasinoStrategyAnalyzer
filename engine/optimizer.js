@@ -17,13 +17,14 @@ export const METRICS = Object.freeze({
   meanSpins: { label: 'Ø Spins je Lauf', group: 'Spins', direction: 'max', unit: 'count' },
   medianSpins: { label: 'Median Spins je Lauf', group: 'Spins', direction: 'max', unit: 'count' },
   spinShare: { label: 'Anteil Läufe mit mindestens N Spins', group: 'Spins', direction: 'max', unit: 'pct', option: 'spinMark' },
-  peakShare: { label: 'Anteil Läufe mit großem Peak', group: 'Peak', direction: 'max', unit: 'pct', option: 'peakPercent' },
+  peakShare: { label: 'Anteil Läufe mit großem Peak', group: 'Peak', direction: 'max', unit: 'pct', option: 'peakAmount' },
   meanPeak: { label: 'Ø Peak (Höchststand)', group: 'Peak', direction: 'max', unit: 'money' },
   medianPeak: { label: 'Median Peak', group: 'Peak', direction: 'max', unit: 'money' },
   meanPeakGain: { label: 'Ø Peak in % über Startkapital', group: 'Peak', direction: 'max', unit: 'pct' },
   maxPeak: { label: 'Höchster Peak aller Läufe', group: 'Peak', direction: 'max', unit: 'money' },
   meanFinal: { label: 'Ø Endkontostand', group: 'Endstand', direction: 'max', unit: 'money' },
   medianFinal: { label: 'Median Endkontostand', group: 'Endstand', direction: 'max', unit: 'money' },
+  finalShare: { label: 'Anteil Läufe mit hohem Endkontostand', group: 'Endstand', direction: 'max', unit: 'pct', option: 'finalAmount' },
   meanProfitPct: { label: 'Ø Gewinn in % des Startkapitals', group: 'Endstand', direction: 'max', unit: 'pct' },
   profitRate: { label: 'Anteil Läufe im Plus', group: 'Endstand', direction: 'max', unit: 'pct' },
   targetRate: { label: 'Anteil Läufe am Zielkapital', group: 'Endstand', direction: 'max', unit: 'pct' },
@@ -32,7 +33,8 @@ export const METRICS = Object.freeze({
   largeDrawdownShare: { label: 'Anteil Läufe mit großem Drawdown', group: 'Risiko', direction: 'min', unit: 'pct', option: 'drawdownPercent' },
 });
 
-export const DEFAULT_METRIC_OPTIONS = Object.freeze({ spinMark: 100, peakPercent: 50, drawdownPercent: 50 });
+/** Thresholds of the metrics: spins, peak and final bankroll in absolute amounts, drawdown in % of the peak. */
+export const DEFAULT_METRIC_OPTIONS = Object.freeze({ spinMark: 100, peakAmount: 1500, finalAmount: 1000, drawdownPercent: 50 });
 
 /** Table and money settings that can vary. `path` is the key in the simulation configuration. */
 export const CONFIG_DIMENSIONS = Object.freeze({
@@ -187,7 +189,8 @@ export function computeMetrics(result, options = {}) {
     return c / n;
   };
   const sorted = (arr) => Float64Array.from(arr).sort();
-  const peakLimit = start * (1 + opts.peakPercent / 100);
+  const peakLimit = opts.peakAmount;
+  const finalLimit = opts.finalAmount;
   const ddLimit = opts.drawdownPercent / 100;
   return {
     meanSpins: sum(spins) / n,
@@ -200,6 +203,7 @@ export function computeMetrics(result, options = {}) {
     maxPeak: peaks.reduce((a, b) => (b > a ? b : a), -Infinity),
     meanFinal: sum(finals) / n,
     medianFinal: median(sorted(finals)),
+    finalShare: share((k) => finals[k] >= finalLimit - 1e-9),
     meanProfitPct: start > 0 ? sum(finals) / n / start - 1 : 0,
     profitRate: share((k) => finals[k] > start),
     targetRate: share((k) => reasons[k] === TARGET),

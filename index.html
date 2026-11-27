@@ -170,6 +170,9 @@
         <p class="form-error" id="sim-error" role="alert"></p>
         <div class="actions sticky-actions">
           <button type="submit" class="btn primary" id="sim-start">Simulation starten</button>
+          <button type="button" class="btn icon seed-btn" id="sim-new-seed" title="Neuer Zufalls-Seed" aria-label="Neuer Zufalls-Seed">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="16" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="16" cy="8" r="1.6"/><circle cx="8" cy="16" r="1.6"/></svg>
+          </button>
           <button type="button" class="btn" id="sim-abort" disabled>Abbrechen</button>
         </div>
         <div class="progress" id="sim-progress" hidden>
@@ -408,6 +411,11 @@
           <h2 id="st-title">–</h2>
           <span class="badge" id="st-badge"></span>
         </div>
+        <div class="editor-tools" id="st-editor-tools" hidden>
+          <button type="button" class="btn small" id="st-fold-all" title="Alle Funktionen und Blöcke einklappen (Strg+Alt+[)">Alles einklappen</button>
+          <button type="button" class="btn small" id="st-unfold-all" title="Alles ausklappen (Strg+Alt+])">Alles ausklappen</button>
+          <span class="hint">Pfeil links neben der Zeilennummer klappt einzeln · Strg+F suchen · Strg+/ Kommentar</span>
+        </div>
         <div class="code-editor" id="st-editor">
           <pre class="gutter" id="st-gutter" aria-hidden="true"></pre>
           <textarea id="st-code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Strategie-Code"></textarea>
@@ -511,15 +519,20 @@
       <p>Jeton in der Leiste unter dem Tisch wählen und auf den Tisch tippen. Der Schalter mit dem Minus (grau = aus, farbig = an) lässt Tippen Jetons wieder wegnehmen, der Mülleimer nimmt alle Einsätze vom Tisch. Jetons anlegen, löschen und aktiv/inaktiv schalten geht in den Einstellungen (Zahnrad). Die Mitte einer Zahl ist Plein, die Linie zwischen zwei Zahlen ein Split, die Kreuzung von vier Zahlen ein Corner. Am rechten Rand liegen Street (Mitte der Reihe) und Sixline (Linie zwischen zwei Reihen). An der Linie zur Null liegen die Null-Wetten (Split, Trio, First Four bzw. Basket am rechten Rand). Am Computer zeigt das Überfahren mit der Maus, welche Zahlen eine Wette abdeckt.</p>
       <h3>Einzellauf</h3>
       <p>Unter dem Ergebnis einer Simulation zeigt „Einzellauf“ den Kontostand eines Laufs über alle Spins. Die Linie beginnt beim Startkapital; die waagerechte Linie „Start“ zeigt, wann der Lauf im Plus oder Minus war. Mit der Maus (oder den Pfeiltasten) zeigt der Chart jeden Spin.</p>
-      <p>Die Reihenfolge bestimmt, wie ‹ und › blättern: nach Laufnummer oder als Rangliste (höchster Peak, höchster oder niedrigster Endstand, größter Drawdown, meiste Spins), dazu eine Top-Liste. „Bester Lauf“ heißt höchster <em>Endkontostand</em>, nicht höchster Zwischenstand; dafür gibt es „Höchster Peak“. Enden viele Läufe gleich (z. B. pleite mit 0), ist der „schlechteste“ nur einer von vielen.</p>
+      <p>Unter dem Chart stehen alle Spins des Laufs, seitenweise (50 bis 1.000 je Seite); „Spin“ springt direkt zu einem Spin.</p>
+      <p>Die Reihenfolge bestimmt, wie ‹ und › blättern: nach Laufnummer, nur Läufe, die nicht pleite sind, oder als Rangliste (höchster Peak, höchster oder niedrigster Endstand, größter Drawdown, meiste Spins), dazu eine Top-Liste. „Bester Lauf“ heißt höchster <em>Endkontostand</em>, nicht höchster Zwischenstand; dafür gibt es „Höchster Peak“. Enden viele Läufe gleich (z. B. pleite mit 0), ist der „schlechteste“ nur einer von vielen.</p>
       <h3>Peaks und Drawdowns</h3>
-      <p>Peak = höchster Kontostand eines Laufs. Drawdown = größter Rückgang von einem vorherigen Höchststand. Die Auswertung zählt, wie viele Läufe einen großen bzw. flachen Peak und Drawdown hatten; die Schwellen (in %) lassen sich jederzeit ändern.</p>
+      <p>Peak = höchster Kontostand eines Laufs. Drawdown = größter Rückgang von einem vorherigen Höchststand. Die Auswertung zählt, wie viele Läufe einen großen Peak (ab X €), einen großen Drawdown (ab Y % vom Höchststand) und einen Endkontostand ab Z € hatten; die Schwellen lassen sich jederzeit ändern.</p>
+      <h3>Fortsetzen</h3>
+      <p>Sind nach einer Simulation Läufe nicht pleite, spielt „… weiter simulieren“ sie mit denselben Einstellungen weiter, als ob mit dem aktuellen Kontostand eine neue Session begänne: Spins, Ziel, Stop-Loss und Gewinnziel zählen ab dem aktuellen Stand, Strategie und Kugelfolge laufen einfach weiter. Das geht, bis kein Lauf mehr Geld hat. Die Übersicht zeigt die Zahl der Läufe, die nicht pleite sind.</p>
+      <h3>Vergleich: Laden</h3>
+      <p>Jede Simulation wird mit Einstellungen, Strategie-Code und Ergebnis im Browser gespeichert. „Laden“ im Vergleich zeigt sie wieder an, mit allen Charts und Auswertungen, und erlaubt weiteres Fortsetzen. „Übernehmen“ setzt nur die Einstellungen ins Formular. Der Würfel neben „Simulation starten“ setzt einen neuen Seed.</p>
       <h3>Einstellungen</h3>
       <p>Über das Zahnrad oben: YouTube-Link für Hintergrundmusik, Lautstärke von Musik und Soundeffekten, Soundeffekte an/aus und die Jetons für den manuellen Modus. Das Notensymbol oben schaltet die Musik an und aus.</p>
       <h3>Debug</h3>
       <p>Im Debug-Bereich lässt sich das nächste Ergebnis festlegen, z. B. <code>31</code>, oder eine Folge wie <code>31, 0, 00</code>. Jeder Wert gilt für genau einen Spin. Solche Spins sind deutlich markiert und im Export gekennzeichnet.</p>
       <h3>Strategien</h3>
-      <p>Strategien sind kleine JavaScript-Objekte mit <code>name</code> und <code>nextBets(ctx)</code>. Die Vorlage „Eigene Strategie (Vorlage)“ zeigt alle Felder. Eigene Strategien lassen sich speichern, als <code>.js</code> oder <code>.json</code> herunterladen und wieder hochladen.</p>
+      <p>Der Editor hebt den Code farbig hervor wie VS Code; der Pfeil neben der Zeilennummer klappt Funktionen und Blöcke ein und aus, Strg+F sucht, Strg+/ kommentiert aus. Strategien sind kleine JavaScript-Objekte mit <code>name</code> und <code>nextBets(ctx)</code>. Die Vorlage „Eigene Strategie (Vorlage)“ zeigt alle Felder. Eigene Strategien lassen sich speichern, als <code>.js</code> oder <code>.json</code> herunterladen und wieder hochladen.</p>
       <h3>Export</h3>
       <p>Der CSV-Export ist Standard-CSV (Komma, Punkt, UTF-8) mit einer Zeile pro Wette im Verlauf und einer Zeile pro Lauf in der Zusammenfassung. Die Optimierung exportiert eine Zeile pro Versuch. Das Format ist in der Dokumentation beschrieben.</p>
       <h3>Mehr</h3>

@@ -1,8 +1,10 @@
 import { test, assert } from './harness.js';
-import { runSimulation, runOne, replayRun, normalizeConfig, checkEnd, runSummaries, END_REASONS, HISTORY_LIMIT } from '../engine/simulator.js';
+import {
+  runSimulation, runOne, replayRun, normalizeConfig, checkEnd, runSummaries, END_REASONS, HISTORY_LIMIT, continueRuns, liquidRuns, segmentEnd,
+} from '../engine/simulator.js';
 import { deriveSeed } from '../engine/rng.js';
 import { StrategyError } from '../engine/strategy-loader.js';
-import { summarize, histogram, median, outcomes, niceStep, rankRuns, countPeaks, countDrawdowns, RANKINGS } from '../engine/stats.js';
+import { summarize, histogram, median, outcomes, niceStep, rankRuns, countPeaks, countDrawdowns, countFinals, RANKINGS } from '../engine/stats.js';
 
 const flatRed = (amount = 10) => ({
   name: 'Flat Rot',
@@ -401,12 +403,19 @@ test('auswertung: Ranglisten und Zählung großer und flacher Peaks und Drawdown
   assert.deepEqual(ranked('drawdown'), [1, 3, 4, 2]);
   assert.deepEqual(ranked('drawdownPct'), [1, 3, 2, 4]);
   assert.deepEqual(ranked('spins'), [2, 4, 1, 3]);
+  assert.deepEqual(ranked('liquid'), [2, 4, 5], 'nicht pleite, nach Laufnummer, mit Debug-Lauf');
+  assert.deepEqual(ranked('liquid', { minBet: 100 }), [2, 4], 'Lauf 5 hat weniger als das Tischminimum');
   assert.throws(() => rankRuns(runs, 'gibtsnicht'), /Sortierung/);
   assert.ok(Object.keys(RANKINGS).includes('peak'));
-  // Peaks: groß ab 50 % über 100 → ab 150
-  assert.deepEqual(countPeaks(runs, { startBankroll: 100, percent: 50 }), { large: 3, flat: 1, total: 4, limit: 150 });
-  assert.deepEqual(countPeaks(runs, { startBankroll: 100, percent: 0 }), { large: 4, flat: 0, total: 4, limit: 100 });
-  assert.equal(countPeaks(runs, { startBankroll: 100, percent: 50, includeForced: true }).large, 4);
+  // Peaks: groß ab 150 € (absolut)
+  assert.deepEqual(countPeaks(runs, { amount: 150 }), { large: 3, flat: 1, total: 4, limit: 150 });
+  assert.deepEqual(countPeaks(runs, { amount: 100 }), { large: 4, flat: 0, total: 4, limit: 100 });
+  assert.equal(countPeaks(runs, { amount: 150, includeForced: true }).large, 4);
+  // Endkontostand ab einem Betrag (Grenze eingeschlossen)
+  const finalsSorted = [...runs.finals].slice(0, 4).sort((a, b) => a - b);
+  assert.deepEqual(countFinals(runs, { amount: finalsSorted[2] }), { above: 2, below: 2, total: 4, limit: finalsSorted[2] });
+  assert.equal(countFinals(runs, { amount: 0 }).above, 4);
+  assert.equal(countFinals(runs, { amount: 0, includeForced: true }).total, 5);
   // Drawdowns: groß ab 50 % vom Höchststand
   assert.deepEqual(countDrawdowns(runs, { percent: 50 }), { large: 2, flat: 2, total: 4 });
   assert.deepEqual(countDrawdowns(runs, { percent: 25 }), { large: 3, flat: 1, total: 4 });
@@ -414,4 +423,78 @@ test('auswertung: Ranglisten und Zählung großer und flacher Peaks und Drawdown
   assert.deepEqual(s.worst, { run: 1, value: 0, ties: 2 }, 'zwei Läufe enden bei 0');
   assert.equal(s.maxSpinsRun, 2);
   assert.deepEqual(s.maxPeak, { run: 4, value: 320 });
+});
+
+test('fortsetzen: weitere Abschnitte mit denselben Ende-Bedingungen', () => {
+  const seg = (config, forced, segments) => {
+    const cfg = normalizeConfig({ startBankroll: 100, limits: { min: 1, max: 100 }, ...config });
+    return runOne({ cfg, strategy: flatRed(10), seed: 1, forcedValues: forced, segments });
+  };
+  // Feste Spinzahl 3: zweiter Abschnitt spielt 3 weitere Spins
+  let r = seg({ end: { spins: 3 } }, [RED, RED, RED, BLACK, BLACK, BLACK], 1);
+  assert.equal(r.spinsPlayed, 3);
+  assert.equal(r.finalBankroll, 130);
+  assert.equal(r.segments, 1);
+  r = seg({ end: { spins: 3 } }, [RED, RED, RED, BLACK, BLACK, BLACK], 2);
+  assert.equal(r.spinsPlayed, 6);
+  assert.equal(r.finalBankroll, 100);
+  assert.equal(r.peak, 130, 'Peak über den ganzen Lauf');
+  assert.equal(r.segments, 2);
+  assert.equal(r.endReason, 'spins');
+  // Zielkapital 120 bei Start 100: der zweite Abschnitt zielt wieder auf +20, also 140
+  r = seg({ end: { target: 120 } }, [RED, RED, RED, RED, RED], 2);
+  assert.equal(r.spinsPlayed, 4);
+  assert.equal(r.finalBankroll, 140);
+  assert.equal(r.endReason, 'target');
+  assert.deepEqual(segmentEnd(normalizeConfig({ end: { target: 120 } }).end, 100, 140).target, 160);
+  // Stop-Loss 20 vom Abschnittsbeginn aus
+  // 100 → 80 (Ende 1), dann 90, 80, 70, 60 (Ende 2: 20 unter 80)
+  r = seg({ end: { stopLoss: 20 } }, [BLACK, BLACK, RED, BLACK, BLACK, BLACK], 2);
+  assert.equal(r.spinsPlayed, 6);
+  assert.equal(r.finalBankroll, 60);
+  assert.equal(r.endReason, 'stop_loss');
+  // Pleite beendet endgültig, auch wenn mehr Abschnitte erlaubt sind
+  r = seg({ startBankroll: 20, end: { spins: 5 } }, [BLACK, BLACK], 3);
+  assert.equal(r.endReason, 'bust');
+  assert.equal(r.segments, 1);
+});
+
+test('fortsetzen: continueRuns entspricht einer Simulation mit Abschnitten, erster Teil unverändert', () => {
+  const config = { runs: 30, seed: 5, startBankroll: 100, limits: { min: 5, max: 100 }, end: { spins: 40 } };
+  const base = runSimulation(config, flatRed(10));
+  const liquid = liquidRuns(base.runs, 5);
+  assert.ok(liquid.length > 0 && liquid.length < 30, `liquide: ${liquid.length}`);
+  for (const i of liquid) assert.notEqual(END_REASONS[base.runs.reasons[i]], 'bust');
+  const continued = continueRuns(config, flatRed(10), liquid.map((i) => ({ run: i + 1, segments: 2 })));
+  const map = new Uint32Array(30).fill(1);
+  for (const i of liquid) map[i] = 2;
+  const full = runSimulation(config, flatRed(10), { segments: map });
+  liquid.forEach((i, k) => {
+    const c = continued[k];
+    assert.equal(c.run, i + 1);
+    assert.equal(c.finalBankroll, full.runs.finals[i]);
+    assert.equal(c.spinsPlayed, full.runs.spins[i]);
+    assert.equal(full.runs.segments[i], c.segments);
+    assert.ok(c.spinsPlayed > base.runs.spins[i] || c.endReason === 'bust' || c.segments === 1);
+    assert.ok(c.peak >= base.runs.peaks[i]);
+  });
+  // Nicht fortgesetzte Läufe bleiben gleich
+  for (let i = 0; i < 30; i++) if (!liquid.includes(i)) assert.equal(full.runs.finals[i], base.runs.finals[i]);
+  // Nachspielen mit Abschnitten ergibt denselben Lauf
+  const i = liquid[0];
+  const replay = replayRun(config, flatRed(10), i + 1, { segments: 2 });
+  assert.equal(replay.finalBankroll, full.runs.finals[i]);
+  assert.equal(runSummaries(full)[i].segments, full.runs.segments[i]);
+});
+
+test('einzellauf: Spins seitenweise nachspielen', () => {
+  const config = { runs: 3, seed: 9, end: { spins: 60 } };
+  const all = replayRun(config, flatRed(10), 2, { maxLogSpins: 1000 });
+  const page = replayRun(config, flatRed(10), 2, { logFrom: 21, maxLogSpins: 10, stopWhenLogged: true, traceSpins: 0 });
+  assert.equal(page.log.length, 10);
+  assert.equal(page.log[0].spin, 21);
+  assert.deepEqual(page.log, all.log.slice(20, 30));
+  assert.equal(page.spinsPlayed, 30, 'stoppt nach der Seite');
+  const last = replayRun(config, flatRed(10), 2, { logFrom: 55, maxLogSpins: 10, stopWhenLogged: true, traceSpins: 0 });
+  assert.equal(last.log.length, 6, 'letzte Seite ist kürzer');
 });

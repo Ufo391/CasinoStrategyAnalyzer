@@ -19,20 +19,21 @@ Bereich **Optimierung** in der Navigation. Das Formular hat vier aufklappbare Ab
 „Optimierung starten“ zeigt einen Fortschritt mit Restzeit, „Abbrechen“ beendet sofort.
 
 ## Kennzahlen
-Jede Kennzahl kann Hauptziel oder Bedingung sein. Sie wird über alle Läufe eines Versuchs berechnet (Läufe mit vorgegebenen Debug-Ergebnissen gibt es in der Optimierung nicht).
+Jede Kennzahl kann Hauptziel oder Bedingung sein. Schwellen für Peak und Endkontostand sind feste Beträge in €; variiert das Startkapital, bleibt die Schwelle gleich. Sie wird über alle Läufe eines Versuchs berechnet (Läufe mit vorgegebenen Debug-Ergebnissen gibt es in der Optimierung nicht).
 
 | Kennzahl | Schlüssel | Besser | Bedeutung |
 |---|---|---|---|
 | Ø Spins je Lauf | `meanSpins` | höher | durchschnittliche Spieldauer |
 | Median Spins je Lauf | `medianSpins` | höher | typische Spieldauer, unempfindlich gegen Ausreißer |
 | Anteil Läufe mit mindestens N Spins | `spinShare` | höher | „möglichst viele Spins in möglichst vielen Läufen“; N ist einstellbar (Standard 100) |
-| Anteil Läufe mit großem Peak | `peakShare` | höher | „hoher Peak in möglichst vielen Läufen“; Peak mindestens X % über dem Startkapital (Standard 50 %) |
+| Anteil Läufe mit großem Peak | `peakShare` | höher | „hoher Peak in möglichst vielen Läufen“; Peak mindestens X € (Standard: 1,5 × Startkapital aus dem Simulationsformular) |
 | Ø Peak (Höchststand) | `meanPeak` | höher | durchschnittlicher höchster Kontostand je Lauf |
 | Median Peak | `medianPeak` | höher | typischer Peak |
 | Ø Peak in % über Startkapital | `meanPeakGain` | höher | wie `meanPeak`, relativ zum Startkapital (vergleichbar, wenn das Startkapital variiert) |
 | Höchster Peak aller Läufe | `maxPeak` | höher | der eine beste Ausreißer; stark vom Zufall abhängig |
 | Ø Endkontostand | `meanFinal` | höher | durchschnittliches Ergebnis am Ende |
 | Median Endkontostand | `medianFinal` | höher | typisches Ergebnis am Ende |
+| Anteil Läufe mit hohem Endkontostand | `finalShare` | höher | Ende mit mindestens Z € (Standard: Startkapital aus dem Simulationsformular) |
 | Ø Gewinn in % des Startkapitals | `meanProfitPct` | höher | negativ = Verlust; vergleichbar bei variablem Startkapital |
 | Anteil Läufe im Plus | `profitRate` | höher | Ende über dem Startkapital |
 | Anteil Läufe am Zielkapital | `targetRate` | höher | Lauf endete, weil das Zielkapital erreicht wurde (nur sinnvoll mit dieser Ende-Bedingung) |
@@ -42,7 +43,8 @@ Jede Kennzahl kann Hauptziel oder Bedingung sein. Sie wird über alle Läufe ein
 
 Beispiele für Kombinationen:
 - Möglichst lange spielen, aber nicht zu oft pleite: Ziel `spinShare` (N = 200), Bedingung Pleite-Quote höchstens 30 %.
-- Möglichst oft einen hohen Peak: Ziel `peakShare` (X = 100 %, also Kontostand verdoppelt), Bedingung Ø Spins mindestens 50.
+- Möglichst oft einen hohen Peak: Ziel `peakShare` (X = 2.000 € bei 1.000 € Startkapital, also verdoppelt), Bedingung Ø Spins mindestens 50.
+- Möglichst oft mit mindestens 1.200 € aufhören: Ziel `finalShare` (Z = 1.200 €), Bedingung Pleite-Quote höchstens 50 %.
 - Möglichst wenig verlieren: Ziel `meanProfitPct`, Bedingung Anteil Läufe im Plus mindestens 40 %.
 
 ## Wie gesucht wird

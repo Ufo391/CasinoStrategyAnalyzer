@@ -7,7 +7,7 @@ Jedes Thema hat eine eigene Datei. Alles, was zur Weiterentwicklung nötig ist, 
 | [ARCHITEKTUR.md](ARCHITEKTUR.md) | Aufbau, Module, Datenfluss, Web Worker |
 | [SPIELE.md](SPIELE.md) | Spielregeln, Wettarten, Auszahlungen (Roulette) |
 | [STRATEGIEN.md](STRATEGIEN.md) | Strategie-Schnittstelle, Beispiele, Upload und Download |
-| [SIMULATION.md](SIMULATION.md) | Lauf-Modus, Ende-Bedingungen, Seed, Auswertung, Aufbau der Oberfläche |
+| [SIMULATION.md](SIMULATION.md) | Lauf-Modus, Ende-Bedingungen, Seed, Auswertung, Fortsetzen, Sessions laden, Aufbau der Oberfläche |
 | [OPTIMIERUNG.md](OPTIMIERUNG.md) | Parameter von Strategie und Tisch automatisch ausprobieren: Ziele, Bedingungen, Bestätigung, Einfluss |
 | [MANUELLES_SPIELEN.md](MANUELLES_SPIELEN.md) | Manueller Modus und Debug-Modus mit festgelegtem Ergebnis |
 | [EXPORT.md](EXPORT.md) | CSV-Format für Verlauf, Lauf-Zusammenfassung und Optimierung |

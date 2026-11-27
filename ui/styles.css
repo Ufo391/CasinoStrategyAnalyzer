@@ -730,3 +730,43 @@ table.opt-table th { white-space: normal; min-width: 70px; max-width: 150px; ver
 .influence-row.best .influence-bar { opacity: 1; }
 .influence-row.best .influence-label, .influence-row.best .influence-value { font-weight: 700; }
 .influence-value small { color: var(--muted); font-weight: 400; }
+
+/* Dice next to "Simulation starten": new seed */
+.seed-btn { min-width: 38px; }
+.seed-btn.rolled svg { animation: dice-roll 0.45s ease-out; }
+@keyframes dice-roll { from { transform: rotate(0deg) scale(0.85); } to { transform: rotate(360deg) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .seed-btn.rolled svg { animation: none; } }
+
+/* Result header: badges, continue runs that are not bust */
+.badges { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.continue-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap;
+  border: 1px solid var(--accent); background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; margin: 4px 0 10px;
+}
+.continue-bar > div { flex: 1 1 260px; font-size: 0.88rem; }
+.continue-bar .hint { margin: 0; }
+.continue-bar .btn { flex: none; }
+
+/* Spins of a single run, page by page */
+.spin-pager { margin-top: 12px; }
+.spin-pager h4 { margin: 0 0 6px; }
+.spin-pager-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.spin-pager-bar .run-pager { margin: 0; }
+.spin-pager-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.spin-pager-tools select { width: auto; }
+.spin-pager-tools .jump { flex-direction: row; align-items: center; gap: 6px; font-size: 0.85rem; }
+.spin-pager-tools .jump input { width: 96px; }
+.spin-pager .meta-line { margin: 6px 0 0; }
+table.data tr.hit td { background: color-mix(in srgb, var(--focus) 18%, transparent); font-weight: 700; }
+
+/* Strategy editor with CodeMirror */
+.editor-tools { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; margin-top: 8px; }
+.editor-tools .hint { margin: 0; font-size: 0.78rem; }
+.code-editor.with-codemirror > .gutter, .code-editor.with-codemirror > textarea { display: none; }
+.code-editor .cm-host { flex: 1; min-width: 0; height: 100%; }
+.code-editor .cm-editor { height: 100%; }
+.code-editor .cm-editor.cm-focused { outline: none; }
+.code-editor:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 25%, transparent); }
+@media (pointer: coarse) {
+  .code-editor .cm-foldGutter .cm-gutterElement { min-width: 24px; padding: 0 6px !important; text-align: center; }
+}

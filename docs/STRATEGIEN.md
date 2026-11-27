@@ -106,6 +106,13 @@ Bei En Prison zählt ein gefangener Einsatz für die Progressionen weder als Gew
 - **Upload:** `.js`- oder `.json`-Datei lesen, prüfen (Pflichtfelder vorhanden, Code lädt fehlerfrei) und als eigene Strategie übernehmen. Vorher erscheint eine Warnung zu fremdem Code.
 - Vor dem Ausführen wird der Code im Worker geladen. Syntaxfehler werden mit Zeile angezeigt und im Editor markiert.
 
+### Code-Editor
+- Syntax-Hervorhebung mit den Farben von VS Code (Light+ im hellen, Dark+ im dunklen Modus), Zeilennummern, aktive Zeile, passende Klammern, automatisches Schließen von Klammern und Anführungszeichen, Vorschläge beim Tippen.
+- **Falten wie in VS Code:** Der Pfeil links neben der Zeilennummer klappt eine Funktion, ein Objekt oder einen Block ein und aus. „Alles einklappen“ und „Alles ausklappen“ stehen über dem Editor.
+- Tastenkürzel (auf dem Mac Cmd statt Strg): Strg+F suchen und ersetzen, Strg+/ Zeile auskommentieren, Strg+Z / Strg+Y rückgängig / wiederholen, Tab rückt ein. Falten: Strg+Umschalt+[ bzw. ] (Mac: Cmd+Alt+[ bzw. ]) an der Cursor-Stelle, Strg+Alt+[ bzw. ] alles. Escape und danach Tab verlässt den Editor mit der Tastatur.
+- Ein Syntaxfehler aus „Prüfen“ wird in der Zeile rot unterstrichen und links mit einem Punkt markiert; „Zur Zeile“ springt hin.
+- Der Editor (CodeMirror 6) wird erst geladen, wenn der Bereich „Strategien“ geöffnet wird. Klappt das nicht, bleibt ein einfaches Textfeld mit Zeilennummern.
+
 ### JSON-Format
 ```json
 {

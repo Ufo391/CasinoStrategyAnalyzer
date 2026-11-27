@@ -31,6 +31,9 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 | `ui/app.js` | Einstieg, Tab-Navigation |
 | `ui/simulation.js` | Formular in aufklappbaren Abschnitten mit Zusammenfassung, Worker-Steuerung, Ergebnis in Reitern (Übersicht, Verteilung über `ui/histogram.js`, Peaks & Drawdowns, Einzellauf, Export), Vergleich |
 | `ui/optimizer.js` | Bereich Optimierung: Formular, Worker-Pool, Suche und Bestätigung, Ergebnis (Beste, Schlechteste, Einfluss, alle Versuche, Export) |
+| `ui/session-store.js` | Gespeicherte Sessions in IndexedDB (Konfiguration, Strategie-Code, Abschnitte je Lauf, Ergebnis) für „Laden“ im Vergleich |
+| `ui/code-editor.js` | Code-Editor der Strategien mit CodeMirror 6 (`vendor/codemirror.js`): VS-Code-Farben, Falten, Fehlermarkierung |
+| `vendor/codemirror.js` | CodeMirror 6 als eine gebündelte Datei (MIT), erzeugt mit `tools/codemirror/` (siehe [ENTWICKLUNG.md](ENTWICKLUNG.md)) |
 | `ui/tabs.js` | Reiter innerhalb einer Karte; Inhalte werden erst beim ersten Öffnen erzeugt, Pfeiltasten wechseln |
 | `ui/linechart.js` | Linien-Chart des Kontostands über die Spins (Simulation und Manuell) |
 | `ui/manual.js` | Manueller Modus und Debug-Warteschlange, Tisch in `ui/table.js`, Sounds über `ui/sound.js` |
@@ -56,9 +59,11 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 
 ## Web Worker
 - Die Simulation läuft im Worker (`simulation.worker.js`, Modul-Worker), damit die Oberfläche nicht einfriert.
-- Nachrichten der Oberfläche: `{ type: 'start', code, config }`, `{ type: 'check', id, code }`, `{ type: 'replay', code, config, run }` und `{ type: 'evaluate', id, code, config, metricOptions }`.
+- Nachrichten der Oberfläche: `{ type: 'start', code, config, segments? }`, `{ type: 'check', id, code }`, `{ type: 'replay', code, config, run, options? }`, `{ type: 'continue', code, config, list }` und `{ type: 'evaluate', id, code, config, metricOptions }`.
 - Antworten: `started`, `progress` (höchstens alle 100 ms), `done` mit dem Ergebnis (Kennzahlen je Lauf als typisierte Arrays, übertragen ohne Kopie) oder `error` mit Meldung, Zeile, Lauf und Spin.
 - `replay` spielt einen einzelnen Lauf einer fertigen Simulation mit seinem Seed nach (`replayRun` in `engine/simulator.js`) und liefert den Verlauf des Kontostands je Spin (höchstens 2 Mio. Spins) sowie die ersten 5.000 Spins im Detail. Antwort: `replayed`. Das Ergebnis ist identisch mit dem Lauf der Simulation (Test in `simulator.test.js`).
+- `replay` nimmt Optionen für fortgesetzte Läufe (`segments`) und für Seiten der Spin-Tabelle (`logFrom`, `maxLogSpins`, `stopWhenLogged`, `traceSpins: 0`): Der Lauf wird nur bis zum Ende der gewünschten Seite gespielt.
+- `continue` spielt die übergebenen Läufe (`[{ run, segments, logBudget }]`) mit einem Abschnitt mehr (`continueRuns` in `engine/simulator.js`) und antwortet mit `continued` (ein Ergebnis je Lauf). `start` mit `segments` (Abschnitte je Lauf) berechnet eine geladene, fortgesetzte Session neu.
 - `evaluate` rechnet einen Versuch der Optimierung ohne Verlauf und ohne Fortschrittsmeldungen und antwortet mit `evaluated` (Kennzahlen aus `computeMetrics`, Spins, Dauer). Der Worker hält die zuletzt geladene Strategie vor, damit sie nicht für jeden Versuch neu übersetzt wird. Die Optimierung startet mehrere solcher Worker gleichzeitig (Pool, Standard: Prozessorkerne − 1, höchstens 8) und verteilt die Versuche auf sie.
 - **Abbruch:** Die Oberfläche beendet den Worker (`terminate`). Eine laufende Schleife verarbeitet keine Nachrichten, deshalb gibt es keine Abbruch-Nachricht.
 - Für die Prüfung von Strategien im Editor gibt es einen zweiten, dauerhaften Worker. Antwortet er nicht innerhalb von 4 Sekunden (z. B. Endlosschleife beim Laden), wird er beendet und neu gestartet.
@@ -84,12 +89,15 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 | `manualSession` | laufende manuelle Session (Eingaben je Spin) |
 | `manualChip` | gewählter Jetonwert |
 | `manualChips` | alle Jetons (Wert, Farbe, Standard oder eigener, aktiv) |
-| `evalThresholds` | Schwellen für große Peaks und Drawdowns |
+| `evalThresholds` | Schwellen für große Peaks (€), Drawdowns (%) und Endkontostand (€) |
+| `spinPageSize` | Spins je Seite im Einzellauf |
 | `runOrder`, `runTopCount` | gewählte Reihenfolge und Länge der Top-Liste im Einzellauf |
 | `simSections`, `simResultTab` | offene Abschnitte des Simulationsformulars, zuletzt gewählter Ergebnis-Reiter |
 | `optSettings` | Formular der Optimierung: Strategie, was variiert (Bereiche, Auswahl), Ziel, Schwellen, Bedingungen, Aufwand |
 | `optSections`, `optResultTab` | offene Abschnitte und zuletzt gewählter Ergebnis-Reiter der Optimierung |
 | `settings` | Einstellungen: Sounds, YouTube-Link, Lautstärke, Video anzeigen |
+
+Gespeicherte Sessions liegen nicht im localStorage (zu klein für Ergebnisse mit vielen Läufen), sondern in IndexedDB: Datenbank `casino-sim`, Speicher `sessions`, ein Eintrag je Session (`id` = Session-ID), siehe `ui/session-store.js`.
 
 Hochgeladene Dateien werden im Browser gelesen (`File.text()`) und nur dort gespeichert. Die Seite hat keinen Server, an den etwas geschickt wird; GitHub Pages liefert nur die statischen Dateien aus. Alle Seiten unter `ufo391.github.io` teilen sich denselben Ursprung und damit denselben localStorage, deshalb beginnen alle Schlüssel mit `casino-sim:`.
 

@@ -8,14 +8,17 @@ import { createRoulette, numberIndex } from '../engine/games/roulette.js';
 import { createBankrollChart } from './linechart.js';
 import { parseForcedInput } from '../engine/forced.js';
 import { parseSeed, randomSeed } from '../engine/rng.js';
-import { END_REASONS, RANKINGS, rankRuns, countPeaks, countDrawdowns } from '../engine/stats.js';
+import {
+  END_REASONS, RANKINGS, rankRuns, countPeaks, countDrawdowns, countFinals, liquidRuns, summarize,
+} from '../engine/stats.js';
 import { runSummaries } from '../engine/simulator.js';
+import * as sessions from './session-store.js';
 import { historyCsv, summaryCsv, csvFileName, CSV_VERSION } from '../export/csv.js';
 
 const SETTINGS_KEY = 'simSettings';
 const COMPARE_KEY = 'comparisons';
 const MAX_COMPARISONS = 30;
-const LOG_PREVIEW_SPINS = 300;
+const SPIN_PAGE_SIZES = [50, 100, 300, 1000];
 
 export const REASON_LABELS = {
   bust: 'Pleite',
@@ -297,6 +300,7 @@ function endSummary(end) {
 
 function setRunning(running) {
   $('#sim-start').disabled = running;
+  $('#sim-new-seed').disabled = running;
   $('#sim-abort').disabled = !running;
   $('#sim-progress').hidden = !running;
   for (const el of document.querySelectorAll('#sim-form input, #sim-form select')) {
@@ -322,6 +326,55 @@ function showProgress(p) {
   $('#sim-progress-text').textContent = text;
 }
 
+/**
+ * Runs a worker job with progress display: a new simulation, a loaded session that is simulated again,
+ * or the continuation of runs. `onResult` receives the 'done' or 'continued' message.
+ */
+function startJob(message, { strategy, total, onResult, onError }) {
+  stopWorker();
+  setRunning(true);
+  showProgress({ runsDone: 0, runs: total, totalSpins: 0, elapsedMs: 0 });
+  let meta = null;
+  lastMessageAt = Date.now();
+
+  worker = new Worker(new URL('../simulation.worker.js', import.meta.url), { type: 'module' });
+  stallTimer = setInterval(() => {
+    const quiet = Date.now() - lastMessageAt;
+    if (quiet > 5000) {
+      $('#sim-progress-text').textContent = `Keine Rückmeldung seit ${Math.round(quiet / 1000)} s. Sehr lange Läufe oder eine Endlosschleife in der Strategie? Abbrechen ist jederzeit möglich.`;
+    }
+  }, 1000);
+  const fail = (error) => {
+    stopWorker();
+    setRunning(false);
+    if (onError) onError(error);
+    else renderError(error, strategy);
+  };
+  worker.onmessage = (e) => {
+    const msg = e.data;
+    lastMessageAt = Date.now();
+    if (msg.type === 'started') meta = msg.meta;
+    else if (msg.type === 'progress') showProgress(msg);
+    else if (msg.type === 'done' || msg.type === 'continued') {
+      stopWorker();
+      setRunning(false);
+      onResult(msg, meta);
+    } else if (msg.type === 'error') fail(msg.error);
+  };
+  worker.onerror = (e) => {
+    e.preventDefault();
+    fail({ message: e.message || 'Der Worker konnte nicht gestartet werden.', phase: 'engine' });
+  };
+  worker.postMessage(message);
+}
+
+function showLoadedResult(result, text) {
+  lastResult = result;
+  renderResult(result);
+  toast(text);
+  if (window.innerWidth < 980) $('#sim-results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function start(event) {
   event.preventDefault();
   $('#sim-error').textContent = '';
@@ -338,55 +391,97 @@ function start(event) {
   saveSettings();
   storeParams();
 
-  stopWorker();
-  setRunning(true);
-  showProgress({ runsDone: 0, runs: config.runs, totalSpins: 0, elapsedMs: 0 });
   const id = sessionId('sim');
   const startedAt = new Date();
   const code = strategy.code;
-  let meta = null;
-  lastMessageAt = Date.now();
+  startJob({ type: 'start', code, config }, {
+    strategy,
+    total: config.runs,
+    onResult: (msg, meta) => {
+      const result = {
+        ...msg.result, sessionId: id, startedAt, code, strategyId: strategy.id, strategyName: meta?.name ?? strategy.name, continuations: 0,
+      };
+      addComparison(result);
+      persistSession(result);
+      showLoadedResult(result, 'Simulation fertig');
+    },
+  });
+}
 
-  worker = new Worker(new URL('../simulation.worker.js', import.meta.url), { type: 'module' });
-  stallTimer = setInterval(() => {
-    const quiet = Date.now() - lastMessageAt;
-    if (quiet > 5000) {
-      $('#sim-progress-text').textContent = `Keine Rückmeldung seit ${Math.round(quiet / 1000)} s. Sehr lange Läufe oder eine Endlosschleife in der Strategie? Abbrechen ist jederzeit möglich.`;
-    }
-  }, 1000);
+// ---------- continue runs that are not bust ----------
 
-  worker.onmessage = (e) => {
-    const msg = e.data;
-    lastMessageAt = Date.now();
-    if (msg.type === 'started') meta = msg.meta;
-    else if (msg.type === 'progress') showProgress(msg);
-    else if (msg.type === 'done') {
-      stopWorker();
-      setRunning(false);
-      lastResult = { ...msg.result, sessionId: id, startedAt, code, strategyId: strategy.id, strategyName: meta?.name ?? strategy.name };
-      renderResult(lastResult);
-      addComparison(lastResult);
-      toast('Simulation fertig');
-      if (window.innerWidth < 980) $('#sim-results').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else if (msg.type === 'error') {
-      stopWorker();
-      setRunning(false);
-      renderError(msg.error, strategy);
+/** Writes the continued runs into the session result and recomputes the statistics. */
+function applyContinuation(result, results) {
+  const { runs, config } = result;
+  let truncated = false;
+  for (const r of results) {
+    const i = r.run - 1;
+    runs.finals[i] = r.finalBankroll;
+    runs.spins[i] = r.spinsPlayed;
+    runs.drawdowns[i] = r.maxDrawdown;
+    runs.drawdownRatios[i] = r.maxDrawdownRatio;
+    runs.peaks[i] = r.peak;
+    runs.reasons[i] = END_REASONS.indexOf(r.endReason);
+    runs.forcedSpins[i] = r.forcedSpins;
+    runs.segments[i] = r.segments;
+    const k = result.logs.findIndex((l) => l.run === r.run);
+    if (r.log) {
+      const entry = { run: r.run, seed: r.seed, mode: r.forcedSpins > 0 ? 'debug' : 'simulation', spins: r.log };
+      if (k >= 0) result.logs[k] = entry;
+      else {
+        result.logs.push(entry);
+        result.logs.sort((a, b) => a.run - b.run);
+      }
+      if (r.logTruncated) truncated = true;
+    } else if (k >= 0) {
+      result.logs.splice(k, 1);
+      truncated = true;
     }
-  };
-  worker.onerror = (e) => {
-    e.preventDefault();
-    stopWorker();
-    setRunning(false);
-    renderError({ message: e.message || 'Der Worker konnte nicht gestartet werden.', phase: 'engine' }, strategy);
-  };
-  worker.postMessage({ type: 'start', code, config });
+  }
+  if (truncated) result.logTruncated = true;
+  result.totalSpins = runs.spins.reduce((a, b) => a + b, 0);
+  result.continuations = (result.continuations ?? 0) + 1;
+  result.stats = summarize(runs, { startBankroll: config.startBankroll, includeForced: config.forced.includeInStats });
+}
+
+/** Continues every run that is not bust by one more segment with the same settings and end conditions. */
+function continueSession(result) {
+  const { config, runs } = result;
+  const list = liquidRuns(runs, config.limits.min);
+  if (list.length === 0) return;
+  if (!runs.segments) runs.segments = new Uint32Array(runs.finals.length).fill(1);
+  const logLength = new Map(result.logs.map((l) => [l.run, l.spins.length]));
+  const totalLog = [...logLength.values()].reduce((a, b) => a + b, 0);
+  const items = list.map((i) => {
+    const run = i + 1;
+    const recorded = run <= config.record.runs;
+    return {
+      run,
+      segments: runs.segments[i] + 1,
+      logBudget: recorded ? Math.max(0, config.record.maxSpins - (totalLog - (logLength.get(run) ?? 0))) : 0,
+    };
+  });
+  $('#sim-error').textContent = '';
+  startJob({ type: 'continue', code: result.code, config, list: items }, {
+    strategy: store.get(result.strategyId),
+    total: items.length,
+    onResult: (msg) => {
+      applyContinuation(result, msg.results);
+      updateComparison(result);
+      persistSession(result);
+      const left = liquidRuns(runs, config.limits.min).length;
+      showLoadedResult(result, left ? `Fortgesetzt · ${runsText(left)} noch nicht pleite` : 'Fortgesetzt · alle Läufe sind pleite');
+    },
+    onError: (error) => {
+      $('#sim-error').textContent = `Fortsetzen fehlgeschlagen: ${error.message}`;
+    },
+  });
 }
 
 function abort() {
   stopWorker();
   setRunning(false);
-  $('#sim-error').textContent = 'Simulation abgebrochen.';
+  $('#sim-error').textContent = 'Abgebrochen. Ein angezeigtes Ergebnis bleibt unverändert.';
 }
 
 // ---------- results ----------
@@ -415,6 +510,10 @@ function tieText(entry) {
   return entry.ties > 1 ? `Lauf ${int(entry.run)} · einer von ${int(entry.ties)}` : `Lauf ${int(entry.run)}`;
 }
 
+function signedPct(share) {
+  return `${share > 0 ? '+' : share < 0 ? '−' : '±'}${pct(Math.abs(share))}`;
+}
+
 function runsText(n) {
   return `${int(n)} ${n === 1 ? 'Lauf' : 'Läufe'}`;
 }
@@ -430,16 +529,33 @@ function renderResult(result) {
   const params = result.strategy?.params ?? {};
   const paramText = Object.entries(params).map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`).join(', ');
 
-  box.append(
+  const liquid = liquidRuns(result.runs, config.limits.min).length;
+  const continued = result.continuations ?? 0;
+  box.append(...[
     h('div', { class: 'card-head' },
       h('h2', {}, `Ergebnis: ${result.strategyName}`),
-      config.forced.values.length ? h('span', { class: 'badge danger' }, 'Debug') : null),
+      h('span', { class: 'badges' },
+        config.forced.values.length ? h('span', { class: 'badge danger' }, 'Debug') : null,
+        continued ? h('span', { class: 'badge', title: 'Nicht-pleite Läufe wurden weitergespielt' }, `${int(continued)}× fortgesetzt`) : null,
+        result.loaded ? h('span', { class: 'badge', title: 'Aus dem Vergleich geladen' }, 'geladen') : null)),
     h('p', { class: 'meta-line' },
       `${VARIANT_LABELS[config.variant]}, ${RULE_LABELS[config.rule]} · ${int(config.runs)} Läufe · Seed ${config.seed} · `,
       `Start ${money(config.startBankroll)}, Basis ${money(config.baseBet)}, Tisch ${money(config.limits.min)}–${money(config.limits.max)} · `,
-      `${endSummary(config.end)} · ${int(result.totalSpins)} Spins in ${duration(result.durationMs)}`),
+      `${endSummary(config.end)} · ${int(result.totalSpins)} Spins${continued ? '' : ` in ${duration(result.durationMs)}`}`,
+      result.startedAt ? ` · ${new Date(result.startedAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}` : ''),
     paramText ? h('p', { class: 'meta-line' }, `Parameter: ${paramText}`) : null,
-  );
+  ].filter(Boolean));
+
+  if (liquid > 0) {
+    box.append(h('div', { class: 'continue-bar' },
+      h('div', {},
+        h('strong', {}, `${runsText(liquid)} ${liquid === 1 ? 'ist' : 'sind'} nicht pleite.`),
+        h('span', { class: 'hint' }, ' Weiter simulieren spielt jeden davon mit denselben Einstellungen weiter, bis wieder eine Ende-Bedingung greift. Spins, Ziel, Stop-Loss und Gewinnziel zählen ab dem aktuellen Kontostand.')),
+      h('button', { type: 'button', class: 'btn primary small', id: 'sim-continue', onclick: () => continueSession(result) },
+        `${runsText(liquid)} weiter simulieren`)));
+  } else if (continued) {
+    box.append(h('div', { class: 'notice info' }, 'Alle Läufe sind pleite. Es gibt nichts mehr fortzusetzen.'));
+  }
 
   if (stats.forcedRuns > 0) {
     box.append(h('div', { class: 'notice danger' },
@@ -470,6 +586,7 @@ function renderResult(result) {
       stats.maxPeak ? kpi('Höchster Peak', money(stats.maxPeak.value), `Lauf ${int(stats.maxPeak.run)}`) : null,
       stats.meanPeak !== null && stats.meanPeak !== undefined ? kpi('Ø Höchststand', money(stats.meanPeak), 'je Lauf, zwischendurch oder am Ende') : null,
       kpi('Pleite-Quote', pct(stats.bustRate), runsText(stats.endReasons.bust.count), stats.bustRate > 0 ? 'bad' : ''),
+      kpi('Nicht pleite', int(liquid), `${pct(config.runs ? liquid / config.runs : 0)} der Läufe · fortsetzbar`, liquid > 0 ? 'good' : ''),
       kpi('Im Plus', pct(stats.profitRate), 'Ende über Startkapital'),
       kpi('Ø max. Drawdown', money(stats.meanMaxDrawdown), 'Rückgang vom Höchststand'),
       kpi('Größter Drawdown', money(stats.maxDrawdown.value), `Lauf ${int(stats.maxDrawdown.run)}`),
@@ -516,7 +633,7 @@ function renderResult(result) {
 }
 
 function logTable(game, spins) {
-  const rows = spins.slice(0, LOG_PREVIEW_SPINS).map((s) => {
+  const rows = spins.map((s) => {
     const payout = s.bets.reduce((acc, b) => acc + b.payout, 0);
     return h('tr', { class: s.forced ? 'forced' : '' },
       h('td', { class: 'num' }, int(s.spin)),
@@ -541,58 +658,192 @@ function splitBar(large, total, kind) {
     h('span', { class: 'part flat', style: `width:${(100 - share).toFixed(2)}%` }));
 }
 
-/** Counts of large and flat peaks and drawdowns; thresholds can be changed without a new simulation. */
+/** Number input for a threshold; returns null for an invalid entry. */
+function thresholdValue(input, { max = Infinity } = {}) {
+  const v = numberValue(input);
+  return v !== null && !Number.isNaN(v) && v >= 0 && v <= max ? v : null;
+}
+
+/**
+ * Counts of runs above thresholds: peak (€), drawdown (% of the peak) and final bankroll (€).
+ * The thresholds can be changed without a new simulation.
+ */
 function renderPeakSection(box, result) {
   const { config, runs } = result;
   const includeForced = config.forced.includeInStats;
   const saved = storage.load(THRESHOLD_KEY, {}) || {};
-  const peakInput = h('input', { type: 'number', min: '0', step: 'any', value: String(saved.peak ?? 50), inputmode: 'decimal', 'aria-label': 'Großer Peak ab Prozent über Startkapital' });
-  const ddInput = h('input', { type: 'number', min: '0', max: '100', step: 'any', value: String(saved.drawdown ?? 50), inputmode: 'decimal', 'aria-label': 'Großer Drawdown ab Prozent vom Höchststand' });
+  const start = config.startBankroll;
+  const field = (value, label, extra = {}) => h('input', {
+    type: 'number', min: '0', step: 'any', value: String(value), inputmode: 'decimal', 'aria-label': label, ...extra,
+  });
+  const peakInput = field(saved.peakAmount ?? Math.round(start * 1.5), 'Großer Peak ab Betrag in Euro');
+  const ddInput = field(saved.drawdown ?? 50, 'Großer Drawdown ab Prozent vom Höchststand', { max: '100' });
+  const finalInput = field(saved.finalAmount ?? start, 'Endkontostand ab Betrag in Euro');
   const peakOut = h('div');
   const ddOut = h('div');
+  const finalOut = h('div');
+  const invalid = (text) => h('p', { class: 'field-error' }, text);
 
   const update = () => {
-    const peakPct = numberValue(peakInput);
-    const ddPct = numberValue(ddInput);
-    if (peakPct !== null && !Number.isNaN(peakPct) && peakPct >= 0) {
-      const c = countPeaks(runs, { startBankroll: config.startBankroll, percent: peakPct, includeForced });
+    const peak = thresholdValue(peakInput);
+    const dd = thresholdValue(ddInput, { max: 100 });
+    const fin = thresholdValue(finalInput);
+    if (peak !== null) {
+      const c = countPeaks(runs, { amount: peak, includeForced });
       peakOut.replaceChildren(
         h('p', { class: 'count-line' }, h('strong', {}, int(c.large)), ` große (${pct(c.total ? c.large / c.total : 0)}) · `, h('strong', {}, int(c.flat)), ' flache'),
         splitBar(c.large, c.total, 'profit'),
-        h('p', { class: 'hint' }, `Groß = Höchststand von mindestens ${money(c.limit)}.`));
-    } else {
-      peakOut.replaceChildren(h('p', { class: 'field-error' }, 'Bitte eine Zahl ab 0 eingeben.'));
-    }
-    if (ddPct !== null && !Number.isNaN(ddPct) && ddPct >= 0 && ddPct <= 100) {
-      const c = countDrawdowns(runs, { percent: ddPct, includeForced });
+        h('p', { class: 'hint' }, `Groß = Höchststand von mindestens ${money(peak)}${start > 0 ? ` (${signedPct(peak / start - 1)} zum Startkapital)` : ''}.`));
+    } else peakOut.replaceChildren(invalid('Bitte einen Betrag ab 0 eingeben.'));
+    if (dd !== null) {
+      const c = countDrawdowns(runs, { percent: dd, includeForced });
       ddOut.replaceChildren(
         h('p', { class: 'count-line' }, h('strong', {}, int(c.large)), ` große (${pct(c.total ? c.large / c.total : 0)}) · `, h('strong', {}, int(c.flat)), ' flache'),
         splitBar(c.large, c.total, 'loss'),
-        h('p', { class: 'hint' }, `Groß = Kontostand fiel irgendwann um mindestens ${String(ddPct).replace('.', ',')} % unter einen vorherigen Höchststand. Pleite = 100 %.`));
-    } else {
-      ddOut.replaceChildren(h('p', { class: 'field-error' }, 'Bitte eine Zahl von 0 bis 100 eingeben.'));
-    }
-    storage.save(THRESHOLD_KEY, { peak: numberValue(peakInput), drawdown: numberValue(ddInput) });
+        h('p', { class: 'hint' }, `Groß = Kontostand fiel irgendwann um mindestens ${String(dd).replace('.', ',')} % unter einen vorherigen Höchststand. Pleite = 100 %.`));
+    } else ddOut.replaceChildren(invalid('Bitte eine Zahl von 0 bis 100 eingeben.'));
+    if (fin !== null) {
+      const c = countFinals(runs, { amount: fin, includeForced });
+      finalOut.replaceChildren(
+        h('p', { class: 'count-line' }, h('strong', {}, int(c.above)), ` ab ${money(fin)} (${pct(c.total ? c.above / c.total : 0)}) · `, h('strong', {}, int(c.below)), ' darunter'),
+        splitBar(c.above, c.total, 'profit'),
+        h('p', { class: 'hint' }, `Gezählt wird der Kontostand am Ende des Laufs${start > 0 ? ` (${money(fin)} = ${signedPct(fin / start - 1)} zum Startkapital)` : ''}.`));
+    } else finalOut.replaceChildren(invalid('Bitte einen Betrag ab 0 eingeben.'));
+    storage.save(THRESHOLD_KEY, { peakAmount: numberValue(peakInput), drawdown: numberValue(ddInput), finalAmount: numberValue(finalInput) });
   };
-  peakInput.addEventListener('input', update);
-  ddInput.addEventListener('input', update);
+  for (const input of [peakInput, ddInput, finalInput]) input.addEventListener('input', update);
 
+  const card = (label, input, unit, out) => h('div', { class: 'threshold-card' },
+    h('label', { class: 'threshold-label' }, label, input, unit), out);
   box.append(
-    h('h3', {}, 'Peaks und Drawdowns'),
+    h('h3', {}, 'Peaks, Drawdowns und Endkontostand'),
     h('p', { class: 'hint' }, 'Peak = höchster Kontostand eines Laufs, zwischendurch oder am Ende. Drawdown = größter Rückgang von einem vorherigen Höchststand, hier in % dieses Höchststands. Gezählt wird je Lauf; die Schwellen lassen sich jederzeit ändern.'),
     h('div', { class: 'threshold-grid' },
-      h('div', { class: 'threshold-card' },
-        h('label', { class: 'threshold-label' }, 'Großer Peak ab', peakInput, '% über Startkapital'),
-        peakOut),
-      h('div', { class: 'threshold-card' },
-        h('label', { class: 'threshold-label' }, 'Großer Drawdown ab', ddInput, '% vom Höchststand'),
-        ddOut)),
+      card('Großer Peak ab', peakInput, '€', peakOut),
+      card('Großer Drawdown ab', ddInput, '% vom Höchststand', ddOut),
+      card('Endkontostand ab', finalInput, '€', finalOut)),
   );
   update();
 }
 
 let replayWorker = null;
 let replayToken = 0;
+
+/** Plays one run of a session again in a worker. */
+function replayRequest(result, run, options) {
+  return new Promise((resolve, reject) => {
+    const w = new Worker(new URL('../simulation.worker.js', import.meta.url), { type: 'module' });
+    w.onmessage = (e) => {
+      w.terminate();
+      if (e.data.type === 'replayed') resolve(e.data.result);
+      else reject(new Error(e.data.error?.message ?? 'Lauf konnte nicht nachgespielt werden.'));
+    };
+    w.onerror = (e) => {
+      e.preventDefault();
+      w.terminate();
+      reject(new Error(e.message || 'Lauf konnte nicht nachgespielt werden.'));
+    };
+    w.postMessage({ type: 'replay', code: result.code, config: result.config, run, options });
+  });
+}
+
+/**
+ * Table of the spins of a run, page by page. `fetchSpins(from, count)` returns the spins from spin `from` (1-based).
+ */
+function createSpinPager(game, total, fetchSpins) {
+  const saved = storage.load('spinPageSize', 100);
+  let size = SPIN_PAGE_SIZES.includes(saved) ? saved : 100;
+  let page = 0;
+  let token = 0;
+  const pages = () => Math.max(1, Math.ceil(total / size));
+  const pageInput = h('input', { type: 'number', min: '1', step: '1', value: '1', inputmode: 'numeric', 'aria-label': 'Seite' });
+  const pageTotal = h('span', {});
+  const status = h('p', { class: 'meta-line' });
+  const tableBox = h('div');
+  const button = (label, text, target) => h('button', {
+    type: 'button', class: 'btn small pager-btn', 'aria-label': label, title: label, onclick: () => load(target()),
+  }, text);
+  const first = button('Erste Seite', '«', () => 0);
+  const prev = button('Vorherige Seite', '‹', () => page - 1);
+  const next = button('Nächste Seite', '›', () => page + 1);
+  const last = button('Letzte Seite', '»', () => pages() - 1);
+  const sizeSelect = h('select', { 'aria-label': 'Spins je Seite' }, SPIN_PAGE_SIZES.map((n) => h('option', { value: String(n), selected: n === size }, `${n} je Seite`)));
+  const jump = h('input', { type: 'number', min: '1', max: String(Math.max(1, total)), step: '1', inputmode: 'numeric', placeholder: 'Spin', 'aria-label': 'Zu Spin springen' });
+
+  async function load(p, highlight = null) {
+    if (!Number.isInteger(p)) return;
+    page = Math.max(0, Math.min(pages() - 1, p));
+    pageInput.value = String(page + 1);
+    pageInput.max = String(pages());
+    pageTotal.textContent = `von ${int(pages())}`;
+    first.disabled = page === 0;
+    prev.disabled = page === 0;
+    next.disabled = page >= pages() - 1;
+    last.disabled = page >= pages() - 1;
+    if (total === 0) {
+      status.textContent = 'Keine Spins.';
+      tableBox.replaceChildren();
+      return;
+    }
+    const from = page * size + 1;
+    const to = Math.min(total, from + size - 1);
+    const my = ++token;
+    status.textContent = `Spins ${int(from)}–${int(to)} von ${int(total)} werden geladen …`;
+    try {
+      const spins = await fetchSpins(from, to - from + 1);
+      if (my !== token) return;
+      tableBox.replaceChildren(logTable(game, spins));
+      status.textContent = `Spins ${int(from)}–${int(to)} von ${int(total)}`;
+      if (highlight !== null) {
+        const row = tableBox.querySelectorAll('tbody tr')[highlight - from];
+        if (row) {
+          row.classList.add('hit');
+          const scroller = tableBox.querySelector('.table-scroll');
+          if (scroller) scroller.scrollTop = Math.max(0, row.offsetTop - scroller.clientHeight / 2);
+        }
+      }
+    } catch (err) {
+      if (my !== token) return;
+      status.textContent = `Spins konnten nicht geladen werden: ${err.message}`;
+    }
+  }
+
+  sizeSelect.addEventListener('change', () => {
+    const firstSpin = page * size + 1;
+    size = Number(sizeSelect.value);
+    storage.save('spinPageSize', size);
+    load(Math.floor((firstSpin - 1) / size));
+  });
+  const goPage = () => load(Number(pageInput.value) - 1);
+  pageInput.addEventListener('change', goPage);
+  pageInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      goPage();
+    }
+  });
+  const goSpin = () => {
+    const n = Math.floor(numberValue(jump));
+    if (n >= 1 && n <= total) load(Math.floor((n - 1) / size), n);
+  };
+  jump.addEventListener('change', goSpin);
+  jump.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      goSpin();
+    }
+  });
+
+  const el = h('div', { class: 'spin-pager' },
+    h('h4', {}, 'Spins'),
+    h('div', { class: 'spin-pager-bar' },
+      h('nav', { class: 'run-pager', 'aria-label': 'Spins seitenweise' },
+        first, prev, h('label', { class: 'pager-input' }, h('span', { class: 'pager-label' }, 'Seite'), pageInput, pageTotal), next, last),
+      h('div', { class: 'spin-pager-tools' }, sizeSelect, h('label', { class: 'jump' }, 'Spin', jump))),
+    status,
+    tableBox);
+  return { el, load };
+}
 
 /** Text of a run's value in a ranking, e.g. "Peak 4.160". */
 function rankValue(runs, order, i) {
@@ -603,6 +854,7 @@ function rankValue(runs, order, i) {
     case 'drawdown': return `Drawdown ${money(runs.drawdowns[i])}`;
     case 'drawdownPct': return `Drawdown ${pct(runs.drawdownRatios[i])}`;
     case 'spins': return `${int(runs.spins[i])} Spins`;
+    case 'liquid': return `Ende ${money(runs.finals[i])}`;
     default: return '';
   }
 }
@@ -640,30 +892,49 @@ function renderRunSection(box, result) {
   const chart = createBankrollChart({ startBankroll: config.startBankroll });
   const tableBox = h('div');
 
-  /** Shows run `run` (1-based) in chart and table. */
+  /** Shows run `run` (1-based) in chart and spin pages. */
   const show = (run) => {
     const token = ++replayToken;
     const i = run - 1;
+    const total = runs.spins[i];
+    const segments = runs.segments ? runs.segments[i] : 1;
     const meta = [
       `Lauf ${int(run)}`, `Seed ${runs.seeds[i]}`, `Ende: ${REASON_LABELS[END_REASONS[runs.reasons[i]]]}`,
-      `${int(runs.spins[i])} Spins`, `Endkontostand ${money(runs.finals[i])}`,
+      `${int(total)} Spins`, `Endkontostand ${money(runs.finals[i])}`,
       runs.peaks ? `Peak ${money(runs.peaks[i])}` : null,
       `max. Drawdown ${money(runs.drawdowns[i])}${runs.drawdownRatios ? ` (${pct(runs.drawdownRatios[i])})` : ''}`,
+      segments > 1 ? `${int(segments)} Abschnitte (${int(segments - 1)}× fortgesetzt)` : null,
     ].filter(Boolean).join(' · ');
     const forcedNote = runs.forcedSpins[i] > 0 ? h('span', { class: 'badge danger' }, 'Debug') : null;
 
-    const draw = (bankroll, numbers, forced, spins, note) => {
+    // Spins already known: the stored log or chunks played again in the worker.
+    const chunks = [];
+    const fetchSpins = async (from, count) => {
+      const to = from + count - 1;
+      const hit = chunks.find((c) => c.from <= from && c.from + c.spins.length - 1 >= Math.min(to, total));
+      if (hit) return hit.spins.slice(from - hit.from, from - hit.from + count);
+      const r = await replayRequest(result, run, {
+        segments, logFrom: from, maxLogSpins: Math.max(count, 2000), stopWhenLogged: true, traceSpins: 0,
+      });
+      chunks.push({ from, spins: r.log });
+      if (chunks.length > 6) chunks.splice(1, 1);
+      return r.log.slice(0, count);
+    };
+
+    const draw = (bankroll, numbers, forced, note) => {
       if (token !== replayToken) return;
       info.replaceChildren(...[h('p', { class: 'meta-line' }, meta, ' ', forcedNote), note ? h('p', { class: 'hint' }, note) : null].filter(Boolean));
       chart.update(bankroll, { numbers, forced });
-      tableBox.replaceChildren(...[h('h4', {}, 'Spins'), logTable(game, spins),
-        spins.length > LOG_PREVIEW_SPINS ? h('p', { class: 'hint' }, `Erste ${LOG_PREVIEW_SPINS} von ${int(runs.spins[i])} Spins.`) : null].filter(Boolean));
+      const pager = createSpinPager(game, total, fetchSpins);
+      tableBox.replaceChildren(pager.el);
+      pager.load(0);
     };
 
     const log = result.logs.find((l) => l.run === run);
-    if (log && log.spins.length === runs.spins[i]) {
+    if (log && log.spins.length === total) {
+      chunks.push({ from: 1, spins: log.spins });
       const bankroll = Float64Array.from([config.startBankroll, ...log.spins.map((s) => s.bankroll)]);
-      draw(bankroll, log.spins.map((s) => numberIndex(s.number)), log.spins.map((s) => (s.forced ? 1 : 0)), log.spins, null);
+      draw(bankroll, log.spins.map((s) => numberIndex(s.number)), log.spins.map((s) => (s.forced ? 1 : 0)), null);
       return;
     }
 
@@ -677,8 +948,9 @@ function renderRunSection(box, result) {
       if (token !== replayToken) return;
       if (msg.type === 'replayed') {
         const r = msg.result;
-        const note = r.trace.truncated ? `Der Verlauf zeigt die ersten ${int(r.trace.bankroll.length - 1)} Spins.` : null;
-        draw(r.trace.bankroll, r.trace.numbers, r.trace.forced, r.log, note);
+        chunks.push({ from: 1, spins: r.log });
+        const note = r.trace.truncated ? `Der Chart zeigt die ersten ${int(r.trace.bankroll.length - 1)} Spins.` : null;
+        draw(r.trace.bankroll, r.trace.numbers, r.trace.forced, note);
       } else if (msg.type === 'error') {
         info.replaceChildren(h('div', { class: 'notice danger' }, `Lauf konnte nicht nachgespielt werden: ${msg.error.message}`));
       }
@@ -687,11 +959,11 @@ function renderRunSection(box, result) {
       e.preventDefault();
       info.replaceChildren(h('div', { class: 'notice danger' }, 'Lauf konnte nicht nachgespielt werden.'));
     };
-    replayWorker.postMessage({ type: 'replay', code: result.code, config, run });
+    replayWorker.postMessage({ type: 'replay', code: result.code, config, run, options: { segments } });
   };
 
   const renderTop = () => {
-    if (order === 'run') {
+    if (order === 'run' || order === 'liquid') {
       topBox.replaceChildren();
       return;
     }
@@ -708,7 +980,10 @@ function renderRunSection(box, result) {
   /** Moves to position `pos` (0-based) in the current order. */
   const go = (pos) => {
     if (ranking.length === 0) {
-      rankInfo.textContent = 'Keine Läufe in der Auswertung (alle enthalten vorgegebene Ergebnisse).';
+      rankInfo.textContent = order === 'liquid' ? 'Kein Lauf ist mehr liquide, alle sind pleite.' : 'Keine Läufe in der Auswertung (alle enthalten vorgegebene Ergebnisse).';
+      info.replaceChildren();
+      chart.update(null);
+      tableBox.replaceChildren();
       return;
     }
     if (!Number.isInteger(pos) || pos < 0 || pos >= ranking.length) {
@@ -722,7 +997,9 @@ function renderRunSection(box, result) {
     nextButton.disabled = pos === ranking.length - 1;
     lastButton.disabled = pos === ranking.length - 1;
     const i = ranking[pos];
-    rankInfo.textContent = order === 'run' ? '' : `Platz ${int(pos + 1)} von ${int(ranking.length)} nach ${RANKINGS[order].label}: Lauf ${int(i + 1)}, ${rankValue(runs, order, i)}`;
+    rankInfo.textContent = order === 'run' ? ''
+      : order === 'liquid' ? `${int(pos + 1)}. von ${int(ranking.length)} Läufen, die nicht pleite sind: Lauf ${int(i + 1)}, ${rankValue(runs, order, i)}`
+        : `Platz ${int(pos + 1)} von ${int(ranking.length)} nach ${RANKINGS[order].label}: Lauf ${int(i + 1)}, ${rankValue(runs, order, i)}`;
     for (const item of topBox.querySelectorAll('.top-item')) item.setAttribute('aria-current', 'false');
     const current = topBox.querySelectorAll('.top-item')[pos];
     if (current) current.setAttribute('aria-current', 'true');
@@ -732,8 +1009,8 @@ function renderRunSection(box, result) {
   const setOrder = (next) => {
     order = next;
     storage.save('runOrder', order);
-    ranking = rankRuns(runs, order, { includeForced });
-    posLabel.textContent = order === 'run' ? 'Lauf' : 'Platz';
+    ranking = rankRuns(runs, order, { includeForced, minBet: config.limits.min });
+    posLabel.textContent = order === 'run' ? 'Lauf' : order === 'liquid' ? 'Nr.' : 'Platz';
     posInput.setAttribute('aria-label', order === 'run' ? 'Laufnummer' : 'Platz in der Rangliste');
     posInput.max = String(Math.max(1, ranking.length));
     posTotal.textContent = `von ${int(ranking.length)}`;
@@ -748,7 +1025,7 @@ function renderRunSection(box, result) {
     nextButton, lastButton);
   box.append(
     h('h3', {}, 'Einzellauf'),
-    h('p', { class: 'hint' }, 'Kontostand über die Spins eines Laufs. Die Reihenfolge bestimmt, wie ‹ und › blättern: nach Laufnummer oder als Rangliste (z. B. höchster Peak zuerst). Läufe ohne gespeicherten Verlauf werden mit ihrem Seed im Hintergrund exakt nachgespielt.'),
+    h('p', { class: 'hint' }, 'Kontostand über die Spins eines Laufs. Die Reihenfolge bestimmt, wie ‹ und › blättern: nach Laufnummer, nur Läufe, die nicht pleite sind, oder als Rangliste (z. B. höchster Peak zuerst). Läufe ohne gespeicherten Verlauf werden mit ihrem Seed im Hintergrund exakt nachgespielt. Unter dem Chart lassen sich alle Spins seitenweise ansehen.'),
     h('div', { class: 'run-order' }, h('label', {}, 'Reihenfolge', orderSelect)),
     pager,
     rankInfo,
@@ -788,6 +1065,71 @@ function exportSummary() {
 
 // ---------- comparison ----------
 
+function comparisonStats(s) {
+  return s.count > 0 ? {
+    count: s.count, mean: s.mean, median: s.median, bustRate: s.bustRate, profitRate: s.profitRate,
+    meanMaxDrawdown: s.meanMaxDrawdown, meanSpins: s.meanSpins,
+  } : { count: 0 };
+}
+
+/** Stores the whole session (IndexedDB) so it can be loaded from the comparison list. */
+function persistSession(result) {
+  sessions.saveSession(result).catch((err) => {
+    console.warn('Session nicht gespeichert', err);
+    toast(`Session konnte nicht gespeichert werden: ${err.message}`, 'error');
+  });
+}
+
+/** Updates the comparison entry of a session after it was continued. */
+function updateComparison(result) {
+  const list = storage.load(COMPARE_KEY, []) || [];
+  const entry = list.find((e) => e.id === result.sessionId);
+  if (!entry) return;
+  entry.stats = comparisonStats(result.stats);
+  entry.continuations = result.continuations ?? 0;
+  entry.liquid = liquidRuns(result.runs, result.config.limits.min).length;
+  storage.save(COMPARE_KEY, list);
+  renderComparisons();
+}
+
+async function loadComparison(entry) {
+  let record;
+  try {
+    record = await sessions.loadSession(entry.id);
+  } catch (err) {
+    toast(`Laden nicht möglich: ${err.message}`, 'error');
+    return;
+  }
+  if (!record) {
+    toast('Für diesen Eintrag sind keine Daten gespeichert (Sessions werden ab Version 0.4 gespeichert, oder der Browser-Speicher wurde geleert).', 'error');
+    return;
+  }
+  const base = {
+    sessionId: record.id,
+    startedAt: new Date(record.startedAt),
+    code: record.code,
+    strategyId: record.strategyId,
+    strategyName: record.strategyName,
+    strategy: record.strategy,
+    continuations: record.continuations ?? 0,
+    config: record.config,
+    loaded: true,
+  };
+  if (record.result) {
+    const result = { ...record.result, ...base };
+    if (!result.runs.segments) result.runs.segments = new Uint32Array(result.runs.finals.length).fill(1);
+    showLoadedResult(result, 'Session geladen');
+    return;
+  }
+  // Very large sessions are not stored with results: simulate again (same seed and code, same result).
+  $('#sim-error').textContent = '';
+  startJob({ type: 'start', code: record.code, config: record.config, segments: record.segments }, {
+    strategy: store.get(record.strategyId),
+    total: record.config.runs,
+    onResult: (msg) => showLoadedResult({ ...msg.result, ...base }, 'Session neu berechnet und geladen'),
+  });
+}
+
 function addComparison(result) {
   const s = result.stats;
   const entry = {
@@ -797,13 +1139,13 @@ function addComparison(result) {
     strategyName: result.strategyName,
     params: result.strategy?.params ?? {},
     config: result.config,
-    stats: s.count > 0 ? {
-      count: s.count, mean: s.mean, median: s.median, bustRate: s.bustRate, profitRate: s.profitRate,
-      meanMaxDrawdown: s.meanMaxDrawdown, meanSpins: s.meanSpins,
-    } : { count: 0 },
+    stats: comparisonStats(s),
+    continuations: result.continuations ?? 0,
+    liquid: liquidRuns(result.runs, result.config.limits.min).length,
   };
   const list = [entry, ...(storage.load(COMPARE_KEY, []) || [])].slice(0, MAX_COMPARISONS);
   storage.save(COMPARE_KEY, list);
+  sessions.pruneSessions(list.map((e) => e.id)).catch(() => {});
   renderComparisons();
 }
 
@@ -860,6 +1202,7 @@ function renderComparisons() {
   }
   const remove = (id) => {
     storage.save(COMPARE_KEY, (storage.load(COMPARE_KEY, []) || []).filter((e) => e.id !== id));
+    sessions.deleteSession(id).catch(() => {});
     renderComparisons();
   };
   const rows = list.map((e) => {
@@ -868,6 +1211,7 @@ function renderComparisons() {
     const params = Object.entries(e.params).filter(([k]) => k !== 'baseBet').map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`).join(', ');
     return h('tr', {},
       h('td', {}, h('strong', {}, e.strategyName), c.forced.values.length ? ' ' : null, c.forced.values.length ? h('span', { class: 'badge danger' }, 'Debug') : null,
+        e.continuations ? ' ' : null, e.continuations ? h('span', { class: 'badge', title: 'Nicht-pleite Läufe wurden weitergespielt' }, `${int(e.continuations)}× fortgesetzt`) : null,
         h('br'), h('small', { class: 'hint' }, `${VARIANT_LABELS[c.variant]}, ${RULE_LABELS[c.rule]}${params ? ` · ${params}` : ''}`)),
       h('td', {}, h('small', {}, `Start ${money(c.startBankroll)} · Basis ${money(c.baseBet)}`, h('br'), endSummary(c.end))),
       h('td', { class: 'num' }, int(c.runs), h('br'), h('small', { class: 'hint' }, `Seed ${c.seed}`)),
@@ -876,16 +1220,17 @@ function renderComparisons() {
       h('td', { class: 'num' }, s.count ? pct(s.bustRate) : '–'),
       h('td', { class: 'num' }, s.count ? pct(s.profitRate) : '–'),
       h('td', { class: 'num' }, s.count ? money(s.meanMaxDrawdown) : '–'),
-      h('td', {},
+      h('td', { class: 'num' }, typeof e.liquid === 'number' ? int(e.liquid) : '–'),
+      h('td', { class: 'row-actions' },
+        h('button', { type: 'button', class: 'btn small', onclick: () => loadComparison(e), title: 'Ergebnis dieser Session wieder anzeigen (Charts, Auswertung, Fortsetzen)' }, 'Laden'),
         h('button', { type: 'button', class: 'btn small', onclick: () => applyConfig(e), title: 'Einstellungen in das Formular übernehmen' }, 'Übernehmen'),
-        ' ',
-        h('button', { type: 'button', class: 'btn small', onclick: () => remove(e.id), 'aria-label': 'Eintrag entfernen' }, '×')));
+        h('button', { type: 'button', class: 'btn small', onclick: () => remove(e.id), 'aria-label': 'Eintrag entfernen', title: 'Eintrag entfernen' }, '×')));
   });
   body.append(h('div', { class: 'table-scroll' }, h('table', { class: 'data' },
     h('thead', {}, h('tr', {},
       h('th', {}, 'Strategie'), h('th', {}, 'Einstellungen'), h('th', { class: 'num' }, 'Läufe'), h('th', { class: 'num' }, 'Ø Ende'),
       h('th', { class: 'num' }, 'Median'), h('th', { class: 'num' }, 'Pleite'), h('th', { class: 'num' }, 'Im Plus'),
-      h('th', { class: 'num' }, 'Ø Drawdown'), h('th', {}, ''))),
+      h('th', { class: 'num' }, 'Ø Drawdown'), h('th', { class: 'num', title: 'Läufe, die nicht pleite sind' }, 'Liquide'), h('th', {}, ''))),
     h('tbody', {}, rows))));
 }
 
@@ -965,10 +1310,20 @@ export function initSimulation({ openEditor }) {
   });
   $('#sim-form').addEventListener('input', updateSummaries);
   $('#sim-forced').addEventListener('input', updateDebugBadge);
-  $('#sim-seed-random').addEventListener('click', () => {
+  const newSeed = () => {
     $('#sim-seed').value = String(randomSeed());
     saveSettings();
     updateSummaries();
+  };
+  $('#sim-seed-random').addEventListener('click', newSeed);
+  // Dice next to the start button: new seed without opening the section.
+  $('#sim-new-seed').addEventListener('click', (e) => {
+    newSeed();
+    const button = e.currentTarget;
+    button.classList.remove('rolled');
+    void button.offsetWidth; // restart the animation
+    button.classList.add('rolled');
+    button.title = `Neuer Zufalls-Seed (aktuell ${$('#sim-seed').value})`;
   });
   $('#sim-edit-strategy').addEventListener('click', () => {
     const s = selectedStrategy();
@@ -983,6 +1338,7 @@ export function initSimulation({ openEditor }) {
   });
   $('#sim-compare-clear').addEventListener('click', () => {
     storage.save(COMPARE_KEY, []);
+    sessions.clearSessions().catch(() => {});
     renderComparisons();
   });
 }

@@ -6,9 +6,9 @@ import { createRng, deriveSeed } from './rng.js';
 import { createForcedQueue } from './forced.js';
 import { createTableSession, round2 } from './session.js';
 import { wrapRuntimeError, StrategyError } from './strategy-loader.js';
-import { summarize, END_REASONS } from './stats.js';
+import { summarize, END_REASONS, isLiquid, liquidRuns } from './stats.js';
 
-export { END_REASONS };
+export { END_REASONS, isLiquid, liquidRuns };
 
 export const DEFAULT_SAFETY_LIMIT = 1_000_000;
 export const MAX_SAFETY_LIMIT = 100_000_000;
@@ -103,6 +103,16 @@ function compactBet(outcome) {
 }
 
 /**
+ * End conditions of a continuation segment: the run goes on as if a new session started with the
+ * current bankroll. Spins and safety count from the segment start; target, stop-loss and win goal
+ * are measured from the bankroll at the segment start (the target keeps its distance to the start bankroll).
+ */
+export function segmentEnd(end, startBankroll, segmentStartBankroll) {
+  if (end.target === null || segmentStartBankroll === startBankroll) return end;
+  return { ...end, target: end.target - startBankroll + segmentStartBankroll };
+}
+
+/**
  * Plays a single run.
  * @param {object} options
  * @param {object} options.cfg           normalized configuration
@@ -113,9 +123,16 @@ function compactBet(outcome) {
  * @param {boolean} [options.record]     keep a spin log
  * @param {number} [options.maxLogSpins] maximum number of spins in the log
  * @param {number} [options.traceSpins]  record the bankroll after each spin (for charts), up to this many spins
+ * @param {number} [options.logFrom]     first spin (1-based) in the log, for paging through long runs
+ * @param {boolean} [options.stopWhenLogged] stop as soon as the log is full (only the log is needed)
+ * @param {number} [options.segments]    number of segments: 1 = normal run, 2 = continued once, ...
+ *                                       Each further segment starts when an end condition other than bust holds.
  * @param {Function} [options.onTick]    called every 16384 spins with the spin count
  */
-export function runOne({ cfg, strategy, run = 1, seed, forcedValues = [], record = false, maxLogSpins = Infinity, traceSpins = 0, onTick }) {
+export function runOne({
+  cfg, strategy, run = 1, seed, forcedValues = [], record = false, maxLogSpins = Infinity, traceSpins = 0,
+  logFrom = 1, stopWhenLogged = false, segments = 1, onTick,
+}) {
   const game = createGame(cfg.game, { variant: cfg.variant, rule: cfg.rule });
   const rng = createRng(seed);
   const session = createTableSession({
@@ -153,6 +170,10 @@ export function runOne({ cfg, strategy, run = 1, seed, forcedValues = [], record
   let logTruncated = false;
   let method = 'init';
   let endReason = null;
+  let segment = 1;
+  let segmentStartSpin = 0;
+  let segmentStartBankroll = cfg.startBankroll;
+  let end = cfg.end;
 
   try {
     if (typeof s.init === 'function') s.init(ctx);
@@ -160,15 +181,24 @@ export function runOne({ cfg, strategy, run = 1, seed, forcedValues = [], record
       const locked = session.available() < session.bankroll;
       ctx.bankroll = session.bankroll;
       ctx.available = session.available();
-      endReason = checkEnd(cfg.end, {
+      endReason = checkEnd(end, {
         bankroll: ctx.bankroll,
         available: ctx.available,
-        startBankroll: ctx.startBankroll,
-        spin: session.spin,
+        startBankroll: segmentStartBankroll,
+        spin: session.spin - segmentStartSpin,
         minBet: cfg.limits.min,
         locked,
       });
-      if (endReason !== null) break;
+      if (endReason !== null) {
+        if (endReason === 'bust' || segment >= segments) break;
+        // Continuation: the run goes on with fresh end conditions (strategy, RNG and bankroll continue).
+        segment += 1;
+        segmentStartSpin = session.spin;
+        segmentStartBankroll = session.bankroll;
+        end = segmentEnd(cfg.end, cfg.startBankroll, segmentStartBankroll);
+        endReason = null;
+        continue;
+      }
 
       ctx.spin = session.spin + 1;
       method = 'nextBets';
@@ -192,7 +222,7 @@ export function runOne({ cfg, strategy, run = 1, seed, forcedValues = [], record
       ctx.bankroll = rec.bankroll;
       ctx.available = session.available();
 
-      if (log) {
+      if (log && rec.spin >= logFrom) {
         if (log.length < maxLogSpins) {
           log.push({
             spin: rec.spin,
@@ -229,6 +259,7 @@ export function runOne({ cfg, strategy, run = 1, seed, forcedValues = [], record
         }
       }
       if (onTick && (rec.spin & 0x3fff) === 0) onTick(rec.spin);
+      if (stopWhenLogged && log && log.length >= maxLogSpins) break;
     }
   } catch (err) {
     if (method === 'engine' && !(err instanceof StrategyError)) throw err;
@@ -247,6 +278,7 @@ export function runOne({ cfg, strategy, run = 1, seed, forcedValues = [], record
     maxDrawdownRatio: session.maxDrawdownRatio,
     peak: session.peak,
     endReason,
+    segments: segment,
     forcedSpins: session.forcedSpins,
     log,
     logTruncated,
@@ -263,7 +295,9 @@ export function runOne({ cfg, strategy, run = 1, seed, forcedValues = [], record
  * Plays a single run of a finished session again, e.g. to chart it.
  * Uses the run's derived seed and the session's forced values, so the result equals the original run.
  */
-export function replayRun(config, strategy, run, { maxLogSpins = 5000, traceSpins = 2_000_000 } = {}) {
+export function replayRun(config, strategy, run, {
+  maxLogSpins = 5000, traceSpins = 2_000_000, logFrom = 1, stopWhenLogged = false, segments = 1,
+} = {}) {
   const cfg = normalizeConfig(config);
   if (!Number.isInteger(run) || run < 1 || run > cfg.runs) {
     throw new Error(`Lauf ${run} gibt es nicht (1 bis ${cfg.runs}).`);
@@ -271,7 +305,55 @@ export function replayRun(config, strategy, run, { maxLogSpins = 5000, traceSpin
   const forcedValues = cfg.forced.values.length > 0 && (cfg.forced.scope === 'all' || run === 1) ? cfg.forced.values : [];
   return runOne({
     cfg, strategy, run, seed: deriveSeed(cfg.seed, run), forcedValues, record: true, maxLogSpins, traceSpins,
+    logFrom, stopWhenLogged, segments,
   });
+}
+
+/**
+ * Continues runs of a finished session: each listed run is played again from the start with one more
+ * segment than before (deterministic, so the earlier part is identical) and goes on until the next end.
+ * @param {Array<{run: number, segments: number, logBudget?: number}>} list segments = new total
+ * @returns {Array<object>} result of runOne per listed run (log only for runs with a logBudget > 0)
+ */
+export function continueRuns(config, strategy, list, { onProgress, progressInterval = 100, now = defaultNow } = {}) {
+  const cfg = normalizeConfig(config);
+  const started = now();
+  let lastReport = started;
+  let totalSpins = 0;
+  const results = [];
+  list.forEach((item, k) => {
+    const { run } = item;
+    if (!Number.isInteger(run) || run < 1 || run > cfg.runs) throw new Error(`Lauf ${run} gibt es nicht (1 bis ${cfg.runs}).`);
+    const forcedValues = cfg.forced.values.length > 0 && (cfg.forced.scope === 'all' || run === 1) ? cfg.forced.values : [];
+    const budget = Math.max(0, Math.floor(item.logBudget ?? 0));
+    const r = runOne({
+      cfg,
+      strategy,
+      run,
+      seed: deriveSeed(cfg.seed, run),
+      forcedValues,
+      record: budget > 0,
+      maxLogSpins: budget,
+      segments: item.segments,
+      onTick: onProgress ? (spinCount) => {
+        const t = now();
+        if (t - lastReport >= progressInterval) {
+          lastReport = t;
+          onProgress({ runsDone: k, runs: list.length, totalSpins: totalSpins + spinCount, elapsedMs: t - started });
+        }
+      } : undefined,
+    });
+    totalSpins += r.spinsPlayed;
+    results.push(r);
+    if (onProgress) {
+      const t = now();
+      if (t - lastReport >= progressInterval || k === list.length - 1) {
+        lastReport = t;
+        onProgress({ runsDone: k + 1, runs: list.length, totalSpins, elapsedMs: t - started });
+      }
+    }
+  });
+  return results;
 }
 
 function defaultNow() {
@@ -285,7 +367,7 @@ function defaultNow() {
  * @param {{onProgress?: Function, progressInterval?: number, now?: Function}} [options]
  * @returns {object} session result with typed arrays per run, spin logs and statistics
  */
-export function runSimulation(config, strategy, { onProgress, progressInterval = 100, now = defaultNow } = {}) {
+export function runSimulation(config, strategy, { onProgress, progressInterval = 100, now = defaultNow, segments: segmentsPerRun = null } = {}) {
   const cfg = normalizeConfig(config);
   const n = cfg.runs;
   const seeds = new Uint32Array(n);
@@ -296,6 +378,7 @@ export function runSimulation(config, strategy, { onProgress, progressInterval =
   const peaks = new Float64Array(n);
   const reasons = new Uint8Array(n);
   const forcedSpins = new Uint32Array(n);
+  const segments = new Uint32Array(n);
   const logs = [];
   let logBudget = cfg.record.maxSpins;
   let logTruncated = false;
@@ -327,6 +410,7 @@ export function runSimulation(config, strategy, { onProgress, progressInterval =
       forcedValues,
       record,
       maxLogSpins: logBudget,
+      segments: segmentsPerRun ? Math.max(1, segmentsPerRun[i] || 1) : 1,
       onTick: onProgress ? (spinCount) => report(i, spinCount) : undefined,
     });
     seeds[i] = seed;
@@ -337,6 +421,7 @@ export function runSimulation(config, strategy, { onProgress, progressInterval =
     peaks[i] = result.peak;
     reasons[i] = END_REASONS.indexOf(result.endReason);
     forcedSpins[i] = result.forcedSpins;
+    segments[i] = result.segments;
     totalSpins += result.spinsPlayed;
     if (result.log) {
       logs.push({ run, seed, mode: result.forcedSpins > 0 ? 'debug' : 'simulation', spins: result.log });
@@ -348,7 +433,7 @@ export function runSimulation(config, strategy, { onProgress, progressInterval =
     report(run);
   }
 
-  const runs = { seeds, finals, spins, drawdowns, drawdownRatios, peaks, reasons, forcedSpins };
+  const runs = { seeds, finals, spins, drawdowns, drawdownRatios, peaks, reasons, forcedSpins, segments };
   return {
     config: cfg,
     strategy: strategyMeta,
@@ -363,7 +448,7 @@ export function runSimulation(config, strategy, { onProgress, progressInterval =
 
 /** Rows for the summary export, one per run. */
 export function runSummaries(result) {
-  const { seeds, finals, spins, drawdowns, reasons, forcedSpins } = result.runs;
+  const { seeds, finals, spins, drawdowns, reasons, forcedSpins, segments } = result.runs;
   const rows = [];
   for (let i = 0; i < finals.length; i++) {
     rows.push({
@@ -374,6 +459,7 @@ export function runSummaries(result) {
       maxDrawdown: drawdowns[i],
       endReason: END_REASONS[reasons[i]],
       forcedSpins: forcedSpins[i],
+      segments: segments ? segments[i] : 1,
     });
   }
   return rows;

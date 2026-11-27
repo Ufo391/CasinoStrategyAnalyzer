@@ -166,6 +166,7 @@ test('csv: Simulation → Verlauf und Zusammenfassung', () => {
   assert.equal(summary[1][6], 'spins');
   assert.equal(summary[1][7], '1');
   assert.equal(summary[2][7], '0');
+  assert.equal(summary[1][8], '1', 'nicht fortgesetzt = 1 Abschnitt');
   assert.equal(summary[1][2], String(r.runs.seeds[0]));
 });
 

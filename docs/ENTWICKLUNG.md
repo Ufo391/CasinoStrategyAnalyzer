@@ -22,10 +22,12 @@ engine/
   strategy-loader.js       Laden und Prüfen von Strategie-Code
 strategies/                flat, martingale, dalembert, fibonacci, trinity, custom-example, index.js
 export/csv.js              CSV-Export
-ui/                        Oberfläche (app, simulation, optimizer, tabs, manual, table, chips, chip-store, chip-picker,
-                           editor, strategies, histogram, linechart, settings, settings-store, music, youtube-url,
-                           sound, dom, storage, styles.css)
+ui/                        Oberfläche (app, simulation, session-store, optimizer, tabs, manual, table, chips, chip-store,
+                           chip-picker, editor, code-editor, strategies, histogram, linechart, settings, settings-store,
+                           music, youtube-url, sound, dom, storage, styles.css)
 tests/                     Test-Runner (run.mjs, index.html, harness.js) und Tests (*.test.js)
+vendor/codemirror.js       CodeMirror 6, gebündelt (Code-Editor), Lizenz in vendor/codemirror.LICENSE.txt
+tools/codemirror/          Bauanleitung für vendor/codemirror.js (package.json, entry.js, build.mjs)
 docs/                      Dokumentation
 .claude/skills/            Projekt-Skill „strategie-implementieren“ für Claude Code
 .nojekyll                  GitHub Pages liefert die Dateien unverändert aus
@@ -37,6 +39,17 @@ docs/                      Dokumentation
 - Adresse: `https://ufo391.github.io/CasinoStrategyAnalyzer/`, Tests unter `…/tests/`.
 - Repo muss öffentlich sein oder einen bezahlten GitHub-Plan haben.
 - Die Datei `.nojekyll` verhindert, dass Pages die Dateien mit Jekyll verarbeitet.
+
+## Code-Editor (CodeMirror) aktualisieren
+Die App hat keinen Build-Schritt. Nur der Code-Editor nutzt eine fremde Bibliothek: CodeMirror 6, als eine fertig gebündelte Datei `vendor/codemirror.js` im Repo (MIT-Lizenz, `vendor/codemirror.LICENSE.txt`). Zum Aktualisieren:
+
+```sh
+cd tools/codemirror
+npm install          # Versionen stehen fest in package.json / package-lock.json
+npm run build        # schreibt ../../vendor/codemirror.js
+```
+
+Welche Teile von CodeMirror gebündelt werden, steht in `tools/codemirror/entry.js`. `node_modules` wird nicht eingecheckt.
 
 ## Tests
 - Eigener minimaler Test-Runner im Ordner `tests/`, ohne externe Abhängigkeiten.
@@ -63,6 +76,8 @@ docs/                      Dokumentation
 | Jetons: Farbwahl, Prüfung, Farbe je Einsatz | `chips.test.js` |
 | Optimierung: Bereiche, Kombinationen, Kennzahlen, Bedingungen, Rangfolge, Einfluss, durchgerechnetes Beispiel | `optimizer.test.js` |
 | Kennzahlen der Optimierung gegen [OPTIMIERUNG.md](OPTIMIERUNG.md) | `docs.test.js` |
+| Fortsetzen: Abschnitte, Ende-Bedingungen je Abschnitt, gleiches Ergebnis wie Neuberechnung | `simulator.test.js` |
+| Spins seitenweise nachspielen | `simulator.test.js` |
 
 - Testfälle nutzen die Debug-Funktion (siehe [MANUELLES_SPIELEN.md](MANUELLES_SPIELEN.md)).
 
@@ -95,7 +110,8 @@ docs/                      Dokumentation
 | 6. Auswertung und Histogramm | erledigt |
 | 7. Sounds, Kontostand-Chart, Hintergrundmusik, Strategie-Skill | erledigt |
 | 8. Optimierung (Strategie- und Tischparameter), aufgeräumte Oberfläche | erledigt |
-| 9. Blackjack | offen |
+| 9. Fortsetzen nicht-pleite Läufe, Sessions laden, Spin-Seiten, Code-Editor mit Falten | erledigt |
+| 10. Blackjack | offen |
 
 ## Entschiedene Punkte
 - Oberfläche auf Deutsch, Code auf Englisch.

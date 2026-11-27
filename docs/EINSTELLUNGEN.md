@@ -35,4 +35,4 @@ Erreichbar über das Zahnrad oben rechts (`#einstellungen`). Alle Werte werden i
 - Gespeichert im Browser unter `casino-sim:manualChips` (alle Jetons mit Wert, Farbe und Aktiv-Zustand).
 
 ## Daten im Browser
-Alles, was gespeichert oder hochgeladen wird, bleibt im Browser auf dem Gerät: eigene Strategien, Parameter, Einstellungen, Vergleichsliste, manuelle Session. Es wird nichts an GitHub oder einen anderen Server geschickt. GitHub Pages liefert nur die Dateien der Seite aus und kann nichts entgegennehmen. Details in [ARCHITEKTUR.md](ARCHITEKTUR.md).
+Alles, was gespeichert oder hochgeladen wird, bleibt im Browser auf dem Gerät: eigene Strategien, Parameter, Einstellungen, Vergleichsliste mit gespeicherten Sessions, manuelle Session. Es wird nichts an GitHub oder einen anderen Server geschickt. GitHub Pages liefert nur die Dateien der Seite aus und kann nichts entgegennehmen. Details in [ARCHITEKTUR.md](ARCHITEKTUR.md).

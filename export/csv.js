@@ -10,7 +10,7 @@ export const HISTORY_COLUMNS = Object.freeze([
 ]);
 
 export const SUMMARY_COLUMNS = Object.freeze([
-  'session_id', 'run', 'seed', 'spins_played', 'final_bankroll', 'max_drawdown', 'end_reason', 'forced_spins',
+  'session_id', 'run', 'seed', 'spins_played', 'final_bankroll', 'max_drawdown', 'end_reason', 'forced_spins', 'segments',
 ]);
 
 /** Number without exponent and with at most two decimals. */
@@ -84,11 +84,11 @@ export function historyCsv(sessionId, logs) {
 
 /**
  * Summary rows: one row per run.
- * @param {Array<{run, seed, spinsPlayed, finalBankroll, maxDrawdown, endReason, forcedSpins}>} runs
+ * @param {Array<{run, seed, spinsPlayed, finalBankroll, maxDrawdown, endReason, forcedSpins, segments}>} runs
  */
 export function summaryRows(sessionId, runs) {
   return runs.map((r) => [
-    sessionId, r.run, r.seed, r.spinsPlayed, r.finalBankroll, r.maxDrawdown, r.endReason, r.forcedSpins,
+    sessionId, r.run, r.seed, r.spinsPlayed, r.finalBankroll, r.maxDrawdown, r.endReason, r.forcedSpins, r.segments ?? 1,
   ]);
 }
 

@@ -173,9 +173,27 @@ export function summarize(runs, { startBankroll, includeForced = false, bins } =
   };
 }
 
-/** Orders for browsing runs. `desc` = largest value first. */
+const BUST = REASONS.indexOf('bust');
+
+/** A run can be continued if it did not go bust and still has at least the table minimum. */
+export function isLiquid(runs, i, minBet = 0) {
+  return runs.reasons[i] !== BUST && runs.finals[i] >= minBet - 1e-9;
+}
+
+/** Indices (0-based) of all runs that can be continued (including runs with forced results). */
+export function liquidRuns(runs, minBet = 0) {
+  const list = [];
+  for (let i = 0; i < runs.finals.length; i++) if (isLiquid(runs, i, minBet)) list.push(i);
+  return list;
+}
+
+/**
+ * Orders for browsing runs. `desc` = largest value first.
+ * `liquid` is a filter: runs that are not bust, by run number.
+ */
 export const RANKINGS = Object.freeze({
   run: { label: 'Laufnummer', key: null },
+  liquid: { label: 'Nicht pleite (Laufnummer)', key: null, filter: 'liquid' },
   peak: { label: 'Höchster Peak', key: 'peaks', desc: true },
   final: { label: 'Höchster Endstand', key: 'finals', desc: true },
   finalLow: { label: 'Niedrigster Endstand', key: 'finals', desc: false },
@@ -197,9 +215,10 @@ export function includedRuns(runs, includeForced = false) {
  * Run indices (0-based) in the order of a ranking. Ties keep the run order.
  * The order "run" contains all runs, the others only the included ones.
  */
-export function rankRuns(runs, order, { includeForced = false } = {}) {
+export function rankRuns(runs, order, { includeForced = false, minBet = 0 } = {}) {
   const def = RANKINGS[order];
   if (!def) throw new Error(`Unbekannte Sortierung: ${order}`);
+  if (def.filter === 'liquid') return liquidRuns(runs, minBet);
   if (!def.key) return Array.from({ length: runs.finals.length }, (_, i) => i);
   const values = runs[def.key];
   if (!values) return [];
@@ -209,15 +228,22 @@ export function rankRuns(runs, order, { includeForced = false } = {}) {
 }
 
 /**
- * Peaks: runs whose highest bankroll was at least `percent` % above the start bankroll ("large"),
+ * Peaks: runs whose highest bankroll reached at least `amount` (absolute, e.g. 1500) are "large",
  * the others are "flat".
  */
-export function countPeaks(runs, { startBankroll, percent, includeForced = false }) {
+export function countPeaks(runs, { amount, includeForced = false }) {
   const list = includedRuns(runs, includeForced);
-  const limit = startBankroll * (1 + percent / 100);
   let large = 0;
-  for (const i of list) if (runs.peaks[i] >= limit - 1e-9) large += 1;
-  return { large, flat: list.length - large, total: list.length, limit: round2(limit) };
+  for (const i of list) if (runs.peaks[i] >= amount - 1e-9) large += 1;
+  return { large, flat: list.length - large, total: list.length, limit: amount };
+}
+
+/** Final bankroll: runs that ended with at least `amount` (absolute) and the others. */
+export function countFinals(runs, { amount, includeForced = false }) {
+  const list = includedRuns(runs, includeForced);
+  let above = 0;
+  for (const i of list) if (runs.finals[i] >= amount - 1e-9) above += 1;
+  return { above, below: list.length - above, total: list.length, limit: amount };
 }
 
 /**

@@ -9,9 +9,11 @@ Casinospiele im Schnelldurchlauf simulieren und Einsatzstrategien anhand ihres E
 - **Optimierung:** Probiert Kombinationen von Strategie- und Tischparametern (z. B. Basiseinsatz, Tischlimit, Startkapital, Sonderregel) aus und zeigt, unter welchen Bedingungen ein Ziel am besten und am schlechtesten erreicht wird. Ziele wie „möglichst viele Spins in möglichst vielen Läufen“ oder „hoher Peak in möglichst vielen Läufen“, dazu Bedingungen wie „Pleite-Quote höchstens 30 %“. Die besten und schlechtesten Versuche werden mit neuem Seed bestätigt.
 - **Manuell:** Selbst am Tisch setzen und drehen, mit allen Wettarten des echten Roulettes (europäisch 0, amerikanisch 0/00, La Partage, En Prison).
 - **Debug:** Nächste Ergebnisse vorgeben, z. B. `31, 0, 00`, um Gewinn- und Grenzfälle gezielt zu prüfen.
-- **Einzellauf:** Kontostand eines beliebigen Laufs als Chart über die Spins.
+- **Einzellauf:** Kontostand eines beliebigen Laufs als Chart über die Spins, alle Spins seitenweise.
+- **Fortsetzen:** Läufe, die nicht pleite sind, mit denselben Einstellungen weiterspielen, bis keiner mehr Geld hat.
+- **Sessions laden:** Jede Simulation aus dem Vergleich wieder anzeigen, mit allen Charts und Auswertungen, und weiter fortsetzen.
 - **Einstellungen:** Hintergrundmusik per YouTube-Link, Soundeffekte (Jeton setzen/entfernen, Gewinn, Verlust), eigene Jetons mit Aktiv-Schalter.
-- **Strategien:** Als JavaScript im Browser schreiben, prüfen, speichern, als `.js` oder `.json` herunter- und wieder hochladen. Mitgeliefert: Flat, Martingale, D'Alembert, Fibonacci, Trinity und eine Vorlage.
+- **Strategien:** Als JavaScript im Browser schreiben (Editor mit Syntax-Hervorhebung und Falten wie in VS Code), prüfen, speichern, als `.js` oder `.json` herunter- und wieder hochladen. Mitgeliefert: Flat, Martingale, D'Alembert, Fibonacci, Trinity und eine Vorlage.
 
 ## Lokal starten
 ```sh

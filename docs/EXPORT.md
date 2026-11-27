@@ -40,6 +40,7 @@ Details:
 | `max_drawdown` | maximaler Rückgang |
 | `end_reason` | `bust`, `target`, `spins`, `stop_loss`, `win_goal`, `safety`, `manual` |
 | `forced_spins` | Anzahl vorgegebener Spins im Lauf |
+| `segments` | Anzahl Abschnitte: `1` = normal, `2` = einmal fortgesetzt usw. (siehe „Fortsetzen“ in [SIMULATION.md](SIMULATION.md)) |
 
 `manual` steht nur im manuellen Modus und bedeutet: vom Nutzer beendet bzw. beim Export noch offen. Die übrigen Werte entsprechen den Ende-Bedingungen in [SIMULATION.md](SIMULATION.md).
 
@@ -77,20 +78,21 @@ Nur die variierten Parameter, in der Reihenfolge des Formulars.
 | `rule` | `none`, `la_partage` oder `en_prison` |
 
 ### Kennzahl-Spalten
-Anteile und Prozentwerte stehen in **Prozent** (0–100, z. B. `62.5`), damit die zwei Nachkommastellen genau genug sind. Beträge in Währungseinheiten. Die Schwellen N, X und Y stehen nicht in der Datei, sondern im Formular der Optimierung.
+Anteile und Prozentwerte stehen in **Prozent** (0–100, z. B. `62.5`), damit die zwei Nachkommastellen genau genug sind. Beträge in Währungseinheiten. Die Schwellen N, X, Y und Z stehen nicht in der Datei, sondern im Formular der Optimierung.
 
 | Spalte | Kennzahl | Einheit |
 |---|---|---|
 | `mean_spins` | Ø Spins je Lauf | Anzahl |
 | `median_spins` | Median Spins je Lauf | Anzahl |
 | `spin_share` | Anteil Läufe mit mindestens N Spins | % |
-| `peak_share` | Anteil Läufe mit Peak mindestens X % über dem Startkapital | % |
+| `peak_share` | Anteil Läufe mit Peak mindestens X € | % |
 | `mean_peak` | Ø Peak (Höchststand) | Betrag |
 | `median_peak` | Median Peak | Betrag |
 | `mean_peak_gain` | Ø Peak in % über dem Startkapital | % |
 | `max_peak` | höchster Peak aller Läufe | Betrag |
 | `mean_final` | Ø Endkontostand | Betrag |
 | `median_final` | Median Endkontostand | Betrag |
+| `final_share` | Anteil Läufe mit Endkontostand mindestens Z € | % |
 | `mean_profit_pct` | Ø Gewinn in % des Startkapitals (negativ = Verlust) | % |
 | `profit_rate` | Anteil Läufe im Plus | % |
 | `target_rate` | Anteil Läufe am Zielkapital | % |
@@ -110,4 +112,4 @@ Anteile und Prozentwerte stehen in **Prozent** (0–100, z. B. `62.5`), damit di
 | Version | Änderung |
 |---|---|
 | 1.0 | Erste Fassung: eine Zeile pro Wette, `en_prison`-Zeilen, End-Grund `manual` |
-| 1.1 | Neu: Export der Optimierung (eine Zeile pro Versuch). Verlauf und Zusammenfassung unverändert |
+| 1.1 | Neu: Export der Optimierung (eine Zeile pro Versuch). Zusammenfassung: neue letzte Spalte `segments` für fortgesetzte Läufe; `spins_played`, `final_bankroll` und `max_drawdown` gelten dann für den ganzen Lauf über alle Abschnitte. Verlauf unverändert |

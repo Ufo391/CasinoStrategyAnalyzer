@@ -20,7 +20,8 @@ const SAFETY_CAP = 100_000;
 const MONEY_KEYS = new Set(['baseBet', 'limits.min', 'limits.max', 'startBankroll']);
 const OPTION_LABELS = {
   spinMark: ['Mindestens', 'Spins (für „Anteil Läufe mit mindestens N Spins“)'],
-  peakPercent: ['Großer Peak ab', '% über Startkapital'],
+  peakAmount: ['Großer Peak ab', '€ (Höchststand eines Laufs)'],
+  finalAmount: ['Hoher Endkontostand ab', '€'],
   drawdownPercent: ['Großer Drawdown ab', '% vom Höchststand'],
 };
 
@@ -38,7 +39,11 @@ const DEFAULTS = {
 };
 
 let settings = { ...DEFAULTS, ...(storage.load(KEY, {}) || {}) };
-settings.options = { ...DEFAULT_METRIC_OPTIONS, ...(settings.options ?? {}) };
+const storedOptions = settings.options ?? {};
+delete storedOptions.peakPercent; // before v0.4 the peak threshold was a percentage
+settings.options = { ...DEFAULT_METRIC_OPTIONS, ...storedOptions };
+// Thresholds in € that were never set follow the start bankroll of the simulation form (see initOptimizer).
+const unsetAmounts = ['peakAmount', 'finalAmount'].filter((k) => !(k in storedOptions));
 let running = null;
 let lastResult = null;
 let goTo = () => {};
@@ -767,6 +772,11 @@ export function initOptimizer({ goTo: navigate }) {
   goTo = navigate;
   renderStrategySelect();
   refreshBase();
+  const startBankroll = baseSetup?.config?.startBankroll;
+  if (startBankroll > 0) {
+    if (unsetAmounts.includes('peakAmount')) settings.options.peakAmount = Math.round(startBankroll * 1.5);
+    if (unsetAmounts.includes('finalAmount')) settings.options.finalAmount = startBankroll;
+  }
   renderGoal();
   renderConditions();
   renderEffort();
