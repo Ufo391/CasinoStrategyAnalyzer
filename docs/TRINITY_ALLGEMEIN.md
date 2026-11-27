@@ -2,6 +2,22 @@
 
 Trinity setzt auf 2:1 (12 Zahlen), spielt jede Einsatzstufe zweimal und verdreifacht dann. Dieses Dokument zeigt, woher diese Zahlen kommen, wie man sie für jedes andere Feld herleitet (z. B. 5:1 auf eine Sixline) und was sich dabei am Verhalten ändert. Die Regeln des heutigen Trinity stehen in [STRATEGIEN.md](STRATEGIEN.md#trinity).
 
+## Eselsbrücke
+> **Das Feld zahlt A:1 → A Runden mit gleichem Einsatz, dann den Einsatz × (A + 1). Dann wieder A Runden, wieder × (A + 1) …**
+
+| Feld | Stufen |
+|---|---|
+| 1:1 | 1 × 1B, 1 × 2B, 1 × 4B … (Martingale) |
+| 2:1 | 2 × 1B, 2 × 3B, 2 × 9B … (Trinity) |
+| 5:1 | 5 × 1B, 5 × 6B, 5 × 36B … |
+| 7:1 | 7 × 1B, 7 × 8B, 7 × 64B … |
+| 35:1 | 35 × 1B, 35 × 36B … |
+
+- **Warum es aufgeht:** Kommt der Treffer in der letzten Runde einer Stufe, holt er genau alles Verlorene zurück plus 1 B; kommt er früher, bleibt mehr. Gleichbedeutend: **neue Stufe = alles bisher Verlorene + 1 B** (7:1: nach 7 × 1B verloren → 8B; nach 7 + 56 = 63 verloren → 64B).
+- **Gilt für die aggressive Spielweise mit Garantie g = 1** (der Trinity-Fall). Vorsichtig: nur die erste Stufe eine Runde länger (A + 1 Runden), danach gleich. Mit größerem g wird es flacher, siehe [Die Garantie g in einfachen Worten](#die-garantie-g-in-einfachen-worten).
+- **Schreibweise A:X:** Am Roulettetisch ist X immer 1, alle Auszahlungen sind k:1. Für Quoten mit X ≠ 1 (z. B. 3:2) gilt die Regel so nicht.
+- **7:1 ist ein Gedankenexperiment:** Am Tisch gibt es kein 7:1-Feld (es bräuchte 4,5 Zahlen). Echte Felder: 1:1, 2:1, 5:1, 8:1, 11:1, 17:1, 35:1 und Kombinationen wie 3:1 (9 Zahlen). Nachrechnen lässt sich jedes k mit `node tools/trinity-allgemein.mjs plan --k 7`.
+
 ## Kurzfassung
 - **Eine Regel trägt alles (Bilanzregel):** Jeder Treffer beendet den Zyklus und muss alle Verluste des Zyklus zurückholen plus einen Mindestgewinn g.
 - **Formel:** Bei einem Feld mit Auszahlung k:1 und gewünschter Garantie g gilt
@@ -26,6 +42,25 @@ Trinity setzt auf 2:1 (12 Zahlen), spielt jede Einsatzstufe zweimal und verdreif
 | e | zusätzliche Spiele auf der ersten Stufe | aggressiv 0, vorsichtig 1 |
 
 Ein **Zyklus** beginnt mit B und endet mit dem ersten Treffer. Eine **Stufe** ist eine Folge gleich hoher Einsätze.
+
+### Die Garantie g in einfachen Worten
+**Was g ist:** der Gewinn, der dir sicher bleibt, wenn ein Zyklus mit einem Treffer endet, egal in welcher Runde der Treffer kommt. Bei Trinity ist g = 1: Jeder abgeschlossene Zyklus bringt mindestens +1 B.
+
+**Wie g den Plan formt (Puffer-Bild):** Ein Treffer bringt k Einsätze. Davon hältst du g als Gewinn zurück. Der Rest, k − g, ist dein **Puffer**: So viele Fehlschläge kannst du auf derselben Stufe zusätzlich bezahlen, bevor ein Treffer weniger als g übrig ließe. Darum spielst du eine Stufe 1 + (k − g) = **k + 1 − g** Runden. Ist der Puffer verbraucht, muss der Einsatz so weit steigen, dass ein Treffer wieder alles Verlorene plus g bringt und wieder denselben Puffer hat; daraus wird der Faktor **(k + 1) / g**.
+
+| 5:1 mit | Puffer k − g | Runden je Stufe | Faktor | Charakter |
+|---|---:|---:|---:|---|
+| g = 1 | 4 | 5 | × 6 | lange Stufen, große Sprünge |
+| g = 3 | 2 | 3 | × 2 | mittel |
+| g = 5 | 0 | 1 | × 1,2 | jede Runde ein bisschen mehr |
+
+**Wirkung:**
+- **Kleines g** (1): lange Stufen, große Sprünge. Billig bei kurzen Fehlserien, sehr teuer bei langen. Frühe Treffer in einer hohen Stufe bringen große Überschüsse, daher hohe Peaks, aber öfter früh pleite.
+- **Großes g**: kurze Stufen, kleine Schritte. Höherer Mindestgewinn je Zyklus, schon ab Runde 2 etwas höhere Einsätze, kaum Überschüsse, seltener früh pleite. Gemessen (Abschnitt 7, Sixline): pleite in den ersten 100 Runden bei g = 1 77,5 %, bei g = 3 55,7 %, bei g = 5 45,4 %.
+
+**Warum es g braucht:** Ohne Garantie (g = 0) gibt es keine Stufen, die funktionieren. Eine Stufe hätte dann k + 1 Runden, und ein Treffer in deren letzter Runde holt nur die Verluste dieser einen Stufe zurück, nie die der Stufen davor, egal wie hoch der Einsatz ist (der Faktor wäre (k + 1) / 0, also unendlich). Erst ein Puffer von g > 0 je Stufe bezahlt das Hochstufen. Deshalb wird „vorsichtig (±0)“ anders gebaut: Nur die allererste Stufe bekommt eine Runde mehr, denn dort gibt es noch keine älteren Verluste; die weiteren Stufen bleiben wie bei g = 1.
+
+**Wo einstellen:** In der Strategie Infinity heißt der Parameter „Garantie je Zyklus“ (1 bis k, Standard 1 = Trinity-Muster).
 
 ## 2. Die Bilanzregel
 Ein Treffer mit Einsatz s bringt k × s Gewinn. Damit der Zyklus mit mindestens g endet, muss in jeder Runde n gelten:
