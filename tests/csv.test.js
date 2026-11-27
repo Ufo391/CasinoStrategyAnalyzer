@@ -1,7 +1,9 @@
 import { test, assert } from './harness.js';
 import {
   HISTORY_COLUMNS, SUMMARY_COLUMNS, escapeField, formatNumber, historyRows, historyCsv, summaryCsv, csvFileName, toCsv,
+  OPTIMIZATION_HEAD, OPTIMIZATION_GOAL, METRIC_COLUMNS, optimizationColumns, optimizationRows, optimizationCsv, optimizationFileName,
 } from '../export/csv.js';
+import { METRICS } from '../engine/optimizer.js';
 import { runSimulation, runSummaries } from '../engine/simulator.js';
 
 /** Small RFC 4180 parser for the tests. */
@@ -57,6 +59,40 @@ test('csv: Kopfzeilen entsprechen EXPORT.md', async ({ readText }) => {
   const md = await readText('docs/EXPORT.md');
   assert.deepEqual([...HISTORY_COLUMNS], docColumns(md, '## Verlauf'));
   assert.deepEqual([...SUMMARY_COLUMNS], docColumns(md, '## Zusammenfassung'));
+  assert.deepEqual([...OPTIMIZATION_HEAD, ...OPTIMIZATION_GOAL], docColumns(md, '## Optimierung'));
+  assert.deepEqual([...METRIC_COLUMNS], docColumns(md, '### Kennzahl-Spalten'));
+});
+
+test('csv: Optimierung – Spalten, Prozentwerte, ungültige Versuche', () => {
+  const dims = [{ key: 'param.cautiousBelowPercent' }, { key: 'baseBet' }, { key: 'limits.min' }, { key: 'rule' }];
+  const cols = optimizationColumns(dims);
+  assert.deepEqual(cols.slice(5, 9), ['param_cautiousBelowPercent', 'base_bet', 'table_min', 'rule']);
+  assert.equal(cols.length, 5 + 4 + 3 + Object.keys(METRICS).length);
+  const metrics = Object.fromEntries(Object.keys(METRICS).map((k) => [k, 0.25]));
+  metrics.meanPeak = 1234.5;
+  const ranked = [
+    { valid: true, feasible: true, reference: false, rank: 1, candidate: { 'param.cautiousBelowPercent': 50, baseBet: 5, 'limits.min': 1, rule: 'la_partage' }, metrics, confirm: { ...metrics, bustRate: 0.3 } },
+    { valid: false, feasible: false, reference: true, rank: 2, invalid: 'Basiseinsatz unter Tischminimum.', candidate: { 'param.cautiousBelowPercent': 50, baseBet: 5, 'limits.min': 10, rule: 'none' }, metrics: null, confirm: null },
+  ];
+  const rows = optimizationRows(ranked, dims, 'bustRate');
+  const row = Object.fromEntries(cols.map((c, i) => [c, rows[0][i]]));
+  assert.equal(row.rank, 1);
+  assert.equal(row.goal, 'bust_rate');
+  assert.equal(row.goal_search, 25);
+  assert.ok(Math.abs(row.goal_confirmation - 30) < 1e-9);
+  assert.equal(row.bust_rate, 25, 'Anteil in Prozent');
+  assert.equal(row.mean_peak, 1234.5, 'Geldbetrag unverändert');
+  assert.equal(row.param_cautiousBelowPercent, 50);
+  const bad = Object.fromEntries(cols.map((c, i) => [c, rows[1][i]]));
+  assert.equal(bad.rank, '');
+  assert.equal(bad.valid, false);
+  assert.equal(bad.current, true);
+  assert.equal(bad.skip_reason, 'Basiseinsatz unter Tischminimum.');
+  assert.equal(bad.mean_spins, '');
+  const parsed = parseCsv(optimizationCsv(ranked, dims, 'bustRate'));
+  assert.equal(parsed.length, 3);
+  assert.deepEqual(parsed[0], cols);
+  assert.equal(optimizationFileName(new Date(2026, 10, 27), 42), 'optimierung-2026-11-27-42.csv');
 });
 
 test('csv: Werte nach RFC 4180', () => {

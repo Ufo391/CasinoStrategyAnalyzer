@@ -14,6 +14,7 @@ Casinospiele im Schnelldurchlauf simulieren, um Einsatzstrategien anhand ihres E
 1. **Simulation:** Strategie läuft automatisch im Schnelldurchlauf, viele Läufe, Auswertung und Export.
 2. **Manuell:** Der Nutzer setzt selbst Wetten und dreht selbst am Rad. Dient dem Strategie-Entwurf und dem Test der Spiel-Logik.
 3. **Debug:** Das nächste Ergebnis wird fest vorgegeben (z. B. 31 statt Zufall). Nur für Testzwecke, im Export markiert.
+4. **Optimierung:** Strategie- und Tischparameter werden automatisch variiert, um ein Ziel unter Bedingungen bestmöglich (und schlechtestmöglich) zu erreichen (siehe [OPTIMIERUNG.md](docs/OPTIMIERUNG.md)).
 
 ## Anforderungen
 - Statische Seite, lauffähig auf GitHub Pages, auf dem Handy bedienbar
@@ -40,15 +41,16 @@ Casinospiele im Schnelldurchlauf simulieren, um Einsatzstrategien anhand ihres E
   simulator.js             Lauf-Schleife, Ende-Bedingungen
   session.js               Tisch-Session (Limits, Guthaben, Abrechnung)
   stats.js                 Auswertung
+  optimizer.js             Optimierung: Kennzahlen, Kombinationen, Rangfolge
   strategy-loader.js       Laden und Prüfen von Strategie-Code
   rng.js                   Zufallsgenerator mit Seed
   forced.js                Debug: festgelegte Ergebnisse
 /strategies/
-  flat.js, martingale.js, dalembert.js, fibonacci.js
+  flat.js, martingale.js, dalembert.js, fibonacci.js, trinity.js
   custom-example.js        Vorlage für eigene Strategien
 /export/
   csv.js
-/ui/                       Oberfläche (Simulation, Manuell, Strategie-Editor)
+/ui/                       Oberfläche (Simulation, Optimierung, Manuell, Strategie-Editor, Einstellungen)
 /tests/                    Tests für Node und Browser
 simulation.worker.js       Simulation im Hintergrund
 index.html                 Einstieg

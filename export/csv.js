@@ -1,7 +1,8 @@
-// CSV export of history and run summary. The format is fixed in docs/EXPORT.md.
+// CSV export of history, run summary and optimization. The format is fixed in docs/EXPORT.md.
 // Standard CSV: comma, decimal point, UTF-8 without BOM, line end "\n", RFC 4180 quoting.
+import { METRICS } from '../engine/optimizer.js';
 
-export const CSV_VERSION = '1.0';
+export const CSV_VERSION = '1.1';
 
 export const HISTORY_COLUMNS = Object.freeze([
   'session_id', 'mode', 'run', 'seed', 'spin', 'bet_type', 'bet_fields', 'bet_amount',
@@ -101,4 +102,65 @@ export function csvFileName(kind, date, seed) {
   const pad = (n) => String(n).padStart(2, '0');
   const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   return `session-${day}-${seed}-${kind}.csv`;
+}
+
+// ---------- optimization (one row per try) ----------
+
+/** Columns before the varied parameters. */
+export const OPTIMIZATION_HEAD = Object.freeze(['rank', 'valid', 'feasible', 'current', 'skip_reason']);
+/** Columns after the varied parameters, followed by the metric columns. */
+export const OPTIMIZATION_GOAL = Object.freeze(['goal', 'goal_search', 'goal_confirmation']);
+
+const snake = (key) => key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+const CONFIG_COLUMNS = {
+  baseBet: 'base_bet', 'limits.min': 'table_min', 'limits.max': 'table_max', startBankroll: 'start_bankroll', variant: 'variant', rule: 'rule',
+};
+
+/** Metric columns in the order of METRICS: meanSpins → mean_spins. */
+export const METRIC_COLUMNS = Object.freeze(Object.keys(METRICS).map(snake));
+
+/** Column of a varied parameter: strategy parameters as param_<name>, table settings as in CONFIG_COLUMNS. */
+export function dimensionColumn(key) {
+  if (key.startsWith('param.')) return `param_${key.slice(6)}`;
+  return CONFIG_COLUMNS[key] ?? snake(key);
+}
+
+/** Shares are written in percent (0–100), so two decimals stay precise enough. */
+function metricValue(key, value) {
+  if (value === null || value === undefined || Number.isNaN(value)) return '';
+  return METRICS[key].unit === 'pct' ? value * 100 : value;
+}
+
+export function optimizationColumns(dims) {
+  return [...OPTIMIZATION_HEAD, ...dims.map((d) => dimensionColumn(d.key)), ...OPTIMIZATION_GOAL, ...METRIC_COLUMNS];
+}
+
+/**
+ * @param {Array<{valid, feasible, reference, rank, invalid, candidate, metrics, confirm}>} ranked result of rankCandidates plus `confirm`
+ * @param {Array<{key: string}>} dims varied parameters
+ * @param {string} goal metric key
+ */
+export function optimizationRows(ranked, dims, goal) {
+  const keys = Object.keys(METRICS);
+  return ranked.map((e) => [
+    e.valid ? e.rank : '',
+    Boolean(e.valid),
+    Boolean(e.valid && e.feasible),
+    Boolean(e.reference),
+    e.invalid ?? '',
+    ...dims.map((d) => e.candidate[d.key]),
+    snake(goal),
+    metricValue(goal, e.metrics?.[goal]),
+    metricValue(goal, e.confirm?.[goal]),
+    ...keys.map((k) => metricValue(k, e.metrics?.[k])),
+  ]);
+}
+
+export function optimizationCsv(ranked, dims, goal) {
+  return toCsv(optimizationColumns(dims), optimizationRows(ranked, dims, goal));
+}
+
+/** File name, e.g. optimierung-2026-11-27-12345.csv */
+export function optimizationFileName(date, seed) {
+  return csvFileName('x', date, seed).replace(/^session-/, 'optimierung-').replace(/-x\.csv$/, '.csv');
 }

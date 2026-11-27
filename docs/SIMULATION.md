@@ -6,6 +6,13 @@
 3. Fortschritt wird angezeigt (Lauf, Spins, Dauer, geschätzte Restzeit). Abbrechen ist jederzeit möglich.
 4. Ergebnis wird ausgewertet und kann exportiert werden. Jede fertige Simulation landet in der Vergleichsliste.
 
+Welche Einstellungen für ein Ziel am besten oder schlechtesten funktionieren, sucht der Bereich **Optimierung** automatisch (siehe [OPTIMIERUNG.md](OPTIMIERUNG.md)). Er übernimmt die fixen Werte aus diesem Formular.
+
+## Aufbau der Oberfläche
+- **Formular** in aufklappbaren Abschnitten: Strategie, Spiel und Tisch, Lauf-Ende, Läufe und Seed, Erweitert (Debug und Verlauf aufzeichnen). Zugeklappt zeigt jeder Abschnitt eine Zusammenfassung, z. B. „Europäisch · La Partage · Start 1.000 · Basis 10 · Tisch 1–1.000“. Welche Abschnitte offen sind, merkt sich der Browser. Ist der Debug-Modus aktiv, zeigt „Erweitert“ einen roten Hinweis.
+- **Ergebnis** in Reitern: Übersicht (Kennzahlen und Ende-Gründe), Verteilung, Peaks & Drawdowns, Einzellauf, Export. Ein Reiter wird erst beim ersten Öffnen berechnet; der zuletzt gewählte bleibt ausgewählt.
+- **Vergleich** als aufklappbare Karte unter dem Ergebnis, mit Anzahl der Einträge.
+
 ## Ende-Bedingungen (variabel)
 Ein Lauf endet nach der ersten erfüllten Bedingung. Jede Bedingung lässt sich einzeln ein- oder ausschalten. Geprüft wird vor jedem Spin, also auch vor dem ersten.
 

@@ -4,10 +4,11 @@ import { initSimulation, selectStrategy } from './simulation.js';
 import { initManual } from './manual.js';
 import { initEditor, openStrategy } from './editor.js';
 import { initSettings } from './settings.js';
+import { initOptimizer } from './optimizer.js';
 import { toast } from './dom.js';
 
-export const APP_VERSION = '0.2.0';
-const TABS = ['simulation', 'manuell', 'strategien', 'einstellungen', 'hilfe'];
+export const APP_VERSION = '0.3.0';
+const TABS = ['simulation', 'optimierung', 'manuell', 'strategien', 'einstellungen', 'hilfe'];
 
 function currentTab() {
   const name = location.hash.replace('#', '');
@@ -62,6 +63,12 @@ async function main() {
       openStrategy(id, line);
     },
   });
+  try {
+    initOptimizer({ goTo });
+  } catch (err) {
+    console.error(err);
+    toast(`Optimierung: ${err.message}`, 'error');
+  }
   initEditor({
     useInSimulation: (id) => {
       selectStrategy(id);

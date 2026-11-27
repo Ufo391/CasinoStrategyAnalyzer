@@ -8,7 +8,7 @@
 
 ## Projektstruktur
 ```
-index.html                 Seite mit den Bereichen Simulation, Manuell, Strategien, Hilfe
+index.html                 Seite mit den Bereichen Simulation, Optimierung, Manuell, Strategien, Einstellungen, Hilfe
 simulation.worker.js       Simulation und Strategie-Prüfung im Hintergrund
 engine/
   games/roulette.js        Spiellogik, Wettarten, Varianten, Sonderregeln
@@ -18,11 +18,13 @@ engine/
   session.js               Tisch-Session: Limits, Guthaben, Abrechnung
   simulator.js             Lauf-Schleife, Ende-Bedingungen
   stats.js                 Auswertung, Histogramm, Verteilung der Endstände
+  optimizer.js             Optimierung: Kennzahlen, Kombinationen, Rangfolge, Einfluss
   strategy-loader.js       Laden und Prüfen von Strategie-Code
-strategies/                flat, martingale, dalembert, fibonacci, custom-example, index.js
+strategies/                flat, martingale, dalembert, fibonacci, trinity, custom-example, index.js
 export/csv.js              CSV-Export
-ui/                        Oberfläche (app, simulation, manual, table, editor, strategies, histogram, linechart,
-                           settings, settings-store, music, youtube-url, sound, dom, storage, styles.css)
+ui/                        Oberfläche (app, simulation, optimizer, tabs, manual, table, chips, chip-store, chip-picker,
+                           editor, strategies, histogram, linechart, settings, settings-store, music, youtube-url,
+                           sound, dom, storage, styles.css)
 tests/                     Test-Runner (run.mjs, index.html, harness.js) und Tests (*.test.js)
 docs/                      Dokumentation
 .claude/skills/            Projekt-Skill „strategie-implementieren“ für Claude Code
@@ -59,6 +61,8 @@ docs/                      Dokumentation
 | Einzellauf nachspielen, Verlauf des Kontostands | `simulator.test.js` |
 | YouTube-Links erkennen | `youtube.test.js` |
 | Jetons: Farbwahl, Prüfung, Farbe je Einsatz | `chips.test.js` |
+| Optimierung: Bereiche, Kombinationen, Kennzahlen, Bedingungen, Rangfolge, Einfluss, durchgerechnetes Beispiel | `optimizer.test.js` |
+| Kennzahlen der Optimierung gegen [OPTIMIERUNG.md](OPTIMIERUNG.md) | `docs.test.js` |
 
 - Testfälle nutzen die Debug-Funktion (siehe [MANUELLES_SPIELEN.md](MANUELLES_SPIELEN.md)).
 
@@ -90,7 +94,8 @@ docs/                      Dokumentation
 | 5. CSV-Export | erledigt |
 | 6. Auswertung und Histogramm | erledigt |
 | 7. Sounds, Kontostand-Chart, Hintergrundmusik, Strategie-Skill | erledigt |
-| 8. Blackjack | offen |
+| 8. Optimierung (Strategie- und Tischparameter), aufgeräumte Oberfläche | erledigt |
+| 9. Blackjack | offen |
 
 ## Entschiedene Punkte
 - Oberfläche auf Deutsch, Code auf Englisch.

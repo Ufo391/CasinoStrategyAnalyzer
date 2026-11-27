@@ -3,6 +3,7 @@ import { test, assert } from './harness.js';
 import { BET_TYPES } from '../engine/games/roulette.js';
 import { END_REASONS } from '../engine/simulator.js';
 import { CSV_VERSION } from '../export/csv.js';
+import { METRICS } from '../engine/optimizer.js';
 
 /** Rows of all markdown tables with a code column: | Name | `code` | ... | 35:1 | */
 function betRows(markdown) {
@@ -42,4 +43,10 @@ test('doku: Ende-Gründe in EXPORT.md entsprechen dem Code', async ({ readText }
 test('doku: CSV-Version in EXPORT.md', async ({ readText }) => {
   const md = await readText('docs/EXPORT.md');
   assert.ok(md.includes(`Version ${CSV_VERSION}`), `EXPORT.md nennt Version ${CSV_VERSION}`);
+});
+
+test('doku: alle Kennzahlen der Optimierung stehen in OPTIMIERUNG.md', async ({ readText }) => {
+  const md = await readText('docs/OPTIMIERUNG.md');
+  const documented = [...md.matchAll(/^\| [^|]+ \| `([A-Za-z]+)` \|/gm)].map((m) => m[1]);
+  assert.deepEqual(documented, Object.keys(METRICS));
 });

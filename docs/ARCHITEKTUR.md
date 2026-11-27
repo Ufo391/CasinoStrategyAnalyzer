@@ -23,12 +23,15 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 | `engine/session.js` | Tisch-Session: Kontostand, Tischlimit, Prüfung der Wetten, Abrechnung eines Spins, Drawdown |
 | `engine/simulator.js` | Lauf-Schleife, Ende-Bedingungen, Kontext `ctx` für Strategien, Aufzeichnung |
 | `engine/stats.js` | Auswertung: Mittelwert, Median, Pleite-Quote, Peak, Drawdown, Ende-Gründe, Histogramm, Ranglisten, Zählung großer/flacher Peaks und Drawdowns |
+| `engine/optimizer.js` | Optimierung: Kennzahlen je Versuch, Bereiche und Kombinationen, Konfiguration je Versuch, Bedingungen, Rangfolge, Einfluss je Parameter (siehe [OPTIMIERUNG.md](OPTIMIERUNG.md)) |
 | `engine/strategy-loader.js` | Lädt Strategie-Code, prüft Pflichtfelder, Zeilennummern bei Fehlern, Datei-Upload/-Download |
 | `strategies/` | Mitgelieferte Strategien, Vorlage für eigene (`index.js` listet sie) |
 | `simulation.worker.js` | Führt Prüfungen und Simulationen im Hintergrund aus |
-| `export/csv.js` | Erzeugt CSV aus Verlauf und Zusammenfassung |
+| `export/csv.js` | Erzeugt CSV aus Verlauf, Zusammenfassung und Optimierung |
 | `ui/app.js` | Einstieg, Tab-Navigation |
-| `ui/simulation.js` | Formular, Worker-Steuerung, Ergebnis, Verteilung der Endkontostände (`ui/histogram.js`), Einzellauf, Vergleich |
+| `ui/simulation.js` | Formular in aufklappbaren Abschnitten mit Zusammenfassung, Worker-Steuerung, Ergebnis in Reitern (Übersicht, Verteilung über `ui/histogram.js`, Peaks & Drawdowns, Einzellauf, Export), Vergleich |
+| `ui/optimizer.js` | Bereich Optimierung: Formular, Worker-Pool, Suche und Bestätigung, Ergebnis (Beste, Schlechteste, Einfluss, alle Versuche, Export) |
+| `ui/tabs.js` | Reiter innerhalb einer Karte; Inhalte werden erst beim ersten Öffnen erzeugt, Pfeiltasten wechseln |
 | `ui/linechart.js` | Linien-Chart des Kontostands über die Spins (Simulation und Manuell) |
 | `ui/manual.js` | Manueller Modus und Debug-Warteschlange, Tisch in `ui/table.js`, Sounds über `ui/sound.js` |
 | `ui/chips.js`, `ui/chip-store.js`, `ui/chip-picker.js` | Jetons: Standard-Set, eigene Jetons, Aktiv-Zustand, Farbwahl (rein, getestet), gemeinsamer Speicher für Einstellungen und Tisch, Auswahlliste |
@@ -53,9 +56,10 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 
 ## Web Worker
 - Die Simulation läuft im Worker (`simulation.worker.js`, Modul-Worker), damit die Oberfläche nicht einfriert.
-- Nachrichten der Oberfläche: `{ type: 'start', code, config }`, `{ type: 'check', id, code }` und `{ type: 'replay', code, config, run }`.
+- Nachrichten der Oberfläche: `{ type: 'start', code, config }`, `{ type: 'check', id, code }`, `{ type: 'replay', code, config, run }` und `{ type: 'evaluate', id, code, config, metricOptions }`.
 - Antworten: `started`, `progress` (höchstens alle 100 ms), `done` mit dem Ergebnis (Kennzahlen je Lauf als typisierte Arrays, übertragen ohne Kopie) oder `error` mit Meldung, Zeile, Lauf und Spin.
 - `replay` spielt einen einzelnen Lauf einer fertigen Simulation mit seinem Seed nach (`replayRun` in `engine/simulator.js`) und liefert den Verlauf des Kontostands je Spin (höchstens 2 Mio. Spins) sowie die ersten 5.000 Spins im Detail. Antwort: `replayed`. Das Ergebnis ist identisch mit dem Lauf der Simulation (Test in `simulator.test.js`).
+- `evaluate` rechnet einen Versuch der Optimierung ohne Verlauf und ohne Fortschrittsmeldungen und antwortet mit `evaluated` (Kennzahlen aus `computeMetrics`, Spins, Dauer). Der Worker hält die zuletzt geladene Strategie vor, damit sie nicht für jeden Versuch neu übersetzt wird. Die Optimierung startet mehrere solcher Worker gleichzeitig (Pool, Standard: Prozessorkerne − 1, höchstens 8) und verteilt die Versuche auf sie.
 - **Abbruch:** Die Oberfläche beendet den Worker (`terminate`). Eine laufende Schleife verarbeitet keine Nachrichten, deshalb gibt es keine Abbruch-Nachricht.
 - Für die Prüfung von Strategien im Editor gibt es einen zweiten, dauerhaften Worker. Antwortet er nicht innerhalb von 4 Sekunden (z. B. Endlosschleife beim Laden), wird er beendet und neu gestartet.
 
@@ -82,6 +86,9 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 | `manualChips` | alle Jetons (Wert, Farbe, Standard oder eigener, aktiv) |
 | `evalThresholds` | Schwellen für große Peaks und Drawdowns |
 | `runOrder`, `runTopCount` | gewählte Reihenfolge und Länge der Top-Liste im Einzellauf |
+| `simSections`, `simResultTab` | offene Abschnitte des Simulationsformulars, zuletzt gewählter Ergebnis-Reiter |
+| `optSettings` | Formular der Optimierung: Strategie, was variiert (Bereiche, Auswahl), Ziel, Schwellen, Bedingungen, Aufwand |
+| `optSections`, `optResultTab` | offene Abschnitte und zuletzt gewählter Ergebnis-Reiter der Optimierung |
 | `settings` | Einstellungen: Sounds, YouTube-Link, Lautstärke, Video anzeigen |
 
 Hochgeladene Dateien werden im Browser gelesen (`File.text()`) und nur dort gespeichert. Die Seite hat keinen Server, an den etwas geschickt wird; GitHub Pages liefert nur die statischen Dateien aus. Alle Seiten unter `ufo391.github.io` teilen sich denselben Ursprung und damit denselben localStorage, deshalb beginnen alle Schlüssel mit `casino-sim:`.

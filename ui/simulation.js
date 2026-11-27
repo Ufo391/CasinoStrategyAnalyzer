@@ -3,6 +3,7 @@ import { $, h, money, signedMoney, int, pct, duration, download, numberValue, se
 import * as store from './strategies.js';
 import * as storage from './storage.js';
 import { renderDistribution } from './histogram.js';
+import { createTabs } from './tabs.js';
 import { createRoulette, numberIndex } from '../engine/games/roulette.js';
 import { createBankrollChart } from './linechart.js';
 import { parseForcedInput } from '../engine/forced.js';
@@ -72,6 +73,54 @@ function updateEndRows() {
   }
 }
 
+const SECTIONS_KEY = 'simSections';
+
+/** Short summary of each form section, visible while the section is closed. */
+function updateSummaries() {
+  const n = (id) => numberValue($(`#${id}`));
+  const s = selectedStrategy();
+  const set = (key, text) => {
+    const el = document.getElementById(`sum-${key}`);
+    if (el) el.textContent = text;
+  };
+  if (s) {
+    const params = store.effectiveParams(s);
+    const extra = Object.entries(params).filter(([k]) => k !== 'baseBet').map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`);
+    set('strategy', [s.name, ...extra].join(' · '));
+  }
+  set('table', `${VARIANT_LABELS[$('#sim-variant').value]} · ${RULE_LABELS[$('#sim-rule').value]} · Start ${money(n('sim-bankroll'))} · Basis ${money(n('sim-basebet'))} · Tisch ${money(n('sim-min'))}–${money(n('sim-max'))}`);
+  const end = [];
+  if ($('#end-bust').checked) end.push('Pleite');
+  if ($('#end-target-on').checked) end.push(`Ziel ${money(n('end-target'))}`);
+  if ($('#end-spins-on').checked) end.push(`${int(n('end-spins'))} Spins`);
+  if ($('#end-stoploss-on').checked) end.push(`Stop-Loss ${money(n('end-stoploss'))}`);
+  if ($('#end-wingoal-on').checked) end.push(`Gewinnziel ${money(n('end-wingoal'))}`);
+  end.push(`max. ${int(n('end-safety'))}`);
+  set('end', end.join(' · '));
+  const seed = $('#sim-seed').value.trim();
+  set('runs', `${int(n('sim-runs'))} Läufe · Seed ${seed || 'zufällig'}`);
+  const debug = $('#sim-forced').value.trim() !== '';
+  const advanced = document.getElementById('sum-advanced');
+  if (advanced) {
+    advanced.replaceChildren(
+      debug ? h('span', { class: 'badge danger' }, 'Debug aktiv') : 'Debug aus',
+      ` · Verlauf ${int(n('sim-record-runs'))} Läufe`);
+  }
+}
+
+function initSections() {
+  const saved = storage.load(SECTIONS_KEY, null);
+  for (const el of document.querySelectorAll('#sim-form .form-section')) {
+    const key = el.dataset.section;
+    if (saved && key in saved) el.open = saved[key];
+    el.addEventListener('toggle', () => {
+      const state = storage.load(SECTIONS_KEY, {}) || {};
+      state[key] = el.open;
+      storage.save(SECTIONS_KEY, state);
+    });
+  }
+}
+
 function updateDebugBadge() {
   const active = $('#sim-forced').value.trim() !== '';
   $('#sim-debug-badge').hidden = !active;
@@ -79,6 +128,7 @@ function updateDebugBadge() {
   start.classList.toggle('debug', active);
   start.classList.toggle('primary', !active);
   start.textContent = active ? 'Simulation starten (Debug)' : 'Simulation starten';
+  updateSummaries();
 }
 
 // ---------- strategy selection and parameters ----------
@@ -406,11 +456,13 @@ function renderResult(result) {
       `Der Verlauf wurde nur teilweise aufgezeichnet (Grenze: ${int(config.record.runs)} Läufe, ${int(config.record.maxSpins)} Spins). Die Zusammenfassung enthält alle Läufe.`));
   }
 
-  if (stats.count === 0) {
-    box.append(h('p', { class: 'empty' }, 'Keine Läufe in der Auswertung. Alle Läufe enthalten vorgegebene Ergebnisse.'));
-  } else {
+  const overview = (panel) => {
+    if (stats.count === 0) {
+      panel.append(h('p', { class: 'empty' }, 'Keine Läufe in der Auswertung. Alle Läufe enthalten vorgegebene Ergebnisse.'));
+      return;
+    }
     const tone = (v) => (v > config.startBankroll ? 'good' : v < config.startBankroll ? 'bad' : '');
-    box.append(h('div', { class: 'kpis' },
+    panel.append(h('div', { class: 'kpis' },
       kpi('Ø Endkontostand', money(stats.mean), `${signedMoney(stats.meanProfit)} je Lauf`, tone(stats.mean)),
       kpi('Median', money(stats.median), null, tone(stats.median)),
       kpi('Bester Lauf', money(stats.best.value), tieText(stats.best)),
@@ -424,8 +476,7 @@ function renderResult(result) {
       kpi('Ø Spins', int(stats.meanSpins), `max. ${int(stats.maxSpins)} (Lauf ${int(stats.maxSpinsRun)})`),
       kpi('Standardabw.', money(stats.stdDev), 'der Endkontostände'),
     ));
-
-    box.append(h('h3', {}, 'Ende-Gründe'));
+    panel.append(h('h3', {}, 'Ende-Gründe'));
     const bars = h('div', { class: 'reason-bars' });
     for (const reason of END_REASONS) {
       const r = stats.endReasons[reason];
@@ -435,21 +486,33 @@ function renderResult(result) {
         h('div', { class: 'track' }, h('div', { class: `fill ${reason}`, style: `width:${(r.share * 100).toFixed(2)}%` })),
         h('span', { class: 'value' }, `${pct(r.share)} (${int(r.count)})`)));
     }
-    box.append(bars);
+    panel.append(bars);
+  };
 
-    if (result.runs.peaks && result.runs.drawdownRatios) renderPeakSection(box, result);
+  const exportPanel = (panel) => {
+    panel.append(
+      h('p', { class: 'hint' }, 'Standard-CSV (Komma, Punkt, UTF-8). Der Verlauf hat eine Zeile pro Wette, die Zusammenfassung eine Zeile pro Lauf.'),
+      h('div', { class: 'actions compact' },
+        h('button', { type: 'button', class: 'btn', onclick: exportHistory, disabled: result.logs.length === 0 }, `CSV Verlauf (${runsText(result.logs.length)})`),
+        h('button', { type: 'button', class: 'btn', onclick: exportSummary }, `CSV Zusammenfassung (${runsText(config.runs)})`)),
+      h('p', { class: 'hint' }, `Session ${result.sessionId} · CSV-Format ${CSV_VERSION}`));
+  };
 
-    box.append(h('h3', {}, `Verteilung der Endkontostände (${runsText(stats.count)})`));
-    box.append(renderDistribution(stats, { startBankroll: config.startBankroll, total: stats.count }));
-  }
-
-  box.append(h('h3', {}, 'Export'));
-  box.append(h('div', { class: 'actions compact' },
-    h('button', { type: 'button', class: 'btn', onclick: exportHistory, disabled: result.logs.length === 0 }, `CSV Verlauf (${runsText(result.logs.length)})`),
-    h('button', { type: 'button', class: 'btn', onclick: exportSummary }, `CSV Zusammenfassung (${runsText(config.runs)})`)));
-  box.append(h('p', { class: 'hint' }, `Session ${result.sessionId} · CSV-Format ${CSV_VERSION}`));
-
-  renderRunSection(box, result);
+  const tabs = [
+    { id: 'overview', label: 'Übersicht', render: overview },
+    stats.count > 0 ? {
+      id: 'distribution',
+      label: 'Verteilung',
+      render: (panel) => {
+        panel.append(h('h3', {}, `Verteilung der Endkontostände (${runsText(stats.count)})`));
+        panel.append(renderDistribution(stats, { startBankroll: config.startBankroll, total: stats.count }));
+      },
+    } : null,
+    stats.count > 0 && result.runs.peaks && result.runs.drawdownRatios ? { id: 'peaks', label: 'Peaks & Drawdowns', render: (panel) => renderPeakSection(panel, result) } : null,
+    { id: 'run', label: 'Einzellauf', render: (panel) => renderRunSection(panel, result) },
+    { id: 'export', label: 'Export', render: exportPanel },
+  ].filter(Boolean);
+  box.append(createTabs(tabs, { storageKey: 'simResultTab' }).el);
 }
 
 function logTable(game, spins) {
@@ -790,6 +853,7 @@ function renderComparisons() {
   body.textContent = '';
   const list = storage.load(COMPARE_KEY, []) || [];
   $('#sim-compare-clear').hidden = list.length === 0;
+  $('#sim-compare-count').textContent = list.length ? `${int(list.length)} ${list.length === 1 ? 'Eintrag' : 'Einträge'}` : 'leer';
   if (list.length === 0) {
     body.append(h('p', { class: 'empty' }, 'Jede fertige Simulation erscheint hier. So lassen sich Strategien und Einstellungen nebeneinander vergleichen.'));
     return;
@@ -827,6 +891,47 @@ function renderComparisons() {
 
 // ---------- init ----------
 
+/**
+ * Current settings of the simulation form, used as basis by the optimizer.
+ * @returns {{config: object, errors: string[], strategyId: string|null}}
+ */
+export function getSimulationSetup() {
+  const { config, errors } = readConfig();
+  return { config, errors, strategyId: selectedStrategy()?.id ?? null };
+}
+
+const FORM_FIELDS = { baseBet: 'sim-basebet', 'limits.min': 'sim-min', 'limits.max': 'sim-max', startBankroll: 'sim-bankroll', variant: 'sim-variant', rule: 'sim-rule' };
+
+/**
+ * Writes the varied values of an optimizer candidate into the simulation form.
+ * Keys "param.x" become parameter overrides of the strategy, the others form fields.
+ */
+export function applyVariedSettings(strategyId, candidate) {
+  const s = store.get(strategyId);
+  if (!s) throw new Error('Die Strategie gibt es nicht mehr.');
+  $('#sim-strategy').value = strategyId;
+  const overrides = { ...(s.params ?? {}) };
+  for (const [key, value] of Object.entries(candidate)) {
+    if (key.startsWith('param.')) {
+      const name = key.slice(6);
+      if (JSON.stringify(value) === JSON.stringify(s.defaults?.[name])) delete overrides[name];
+      else overrides[name] = value;
+    } else if (FORM_FIELDS[key]) {
+      $(`#${FORM_FIELDS[key]}`).value = String(value);
+    }
+  }
+  store.setParams(strategyId, overrides);
+  renderParams();
+  updateEndRows();
+  saveSettings();
+  updateSummaries();
+}
+
+/** Starts the simulation with the current form (like the start button). */
+export function startSimulationFromForm() {
+  $('#sim-form').requestSubmit();
+}
+
 export function selectStrategy(id) {
   if (!store.get(id)) return;
   $('#sim-strategy').value = id;
@@ -842,7 +947,12 @@ export function initSimulation({ openEditor }) {
   updateDebugBadge();
   renderStrategyOptions();
   renderComparisons();
-  store.subscribe(renderStrategyOptions);
+  initSections();
+  updateSummaries();
+  store.subscribe(() => {
+    renderStrategyOptions();
+    updateSummaries();
+  });
 
   $('#sim-form').addEventListener('submit', start);
   $('#sim-abort').addEventListener('click', abort);
@@ -851,11 +961,14 @@ export function initSimulation({ openEditor }) {
     if (e.target.id === 'sim-strategy') renderParams();
     updateEndRows();
     saveSettings();
+    updateSummaries();
   });
+  $('#sim-form').addEventListener('input', updateSummaries);
   $('#sim-forced').addEventListener('input', updateDebugBadge);
   $('#sim-seed-random').addEventListener('click', () => {
     $('#sim-seed').value = String(randomSeed());
     saveSettings();
+    updateSummaries();
   });
   $('#sim-edit-strategy').addEventListener('click', () => {
     const s = selectedStrategy();

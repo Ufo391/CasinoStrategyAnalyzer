@@ -6,6 +6,7 @@ Casinospiele im Schnelldurchlauf simulieren und Einsatzstrategien anhand ihres E
 
 ## Funktionen
 - **Simulation:** Strategie spielt viele Läufe im Hintergrund (Web Worker), mit Fortschritt, Auswertung, Histogramm, Vergleich und CSV-Export. Reproduzierbar über einen Seed.
+- **Optimierung:** Probiert Kombinationen von Strategie- und Tischparametern (z. B. Basiseinsatz, Tischlimit, Startkapital, Sonderregel) aus und zeigt, unter welchen Bedingungen ein Ziel am besten und am schlechtesten erreicht wird. Ziele wie „möglichst viele Spins in möglichst vielen Läufen“ oder „hoher Peak in möglichst vielen Läufen“, dazu Bedingungen wie „Pleite-Quote höchstens 30 %“. Die besten und schlechtesten Versuche werden mit neuem Seed bestätigt.
 - **Manuell:** Selbst am Tisch setzen und drehen, mit allen Wettarten des echten Roulettes (europäisch 0, amerikanisch 0/00, La Partage, En Prison).
 - **Debug:** Nächste Ergebnisse vorgeben, z. B. `31, 0, 00`, um Gewinn- und Grenzfälle gezielt zu prüfen.
 - **Einzellauf:** Kontostand eines beliebigen Laufs als Chart über die Spins.

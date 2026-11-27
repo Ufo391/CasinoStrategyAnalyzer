@@ -19,11 +19,14 @@
     </a>
     <nav class="tabs" aria-label="Bereiche">
       <a href="#simulation" data-tab="simulation">Simulation</a>
+      <a href="#optimierung" data-tab="optimierung">Optimierung</a>
       <a href="#manuell" data-tab="manuell">Manuell</a>
       <a href="#strategien" data-tab="strategien">Strategien</a>
-      <a href="#hilfe" data-tab="hilfe">Hilfe</a>
     </nav>
     <div class="header-actions">
+      <a class="icon-btn" href="#hilfe" data-tab="hilfe" aria-label="Hilfe" title="Hilfe">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.2" fill="currentColor"/></svg>
+      </a>
       <button type="button" class="icon-btn" id="music-toggle" hidden aria-pressed="false" aria-label="Musik abspielen" title="Musik abspielen">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" fill="currentColor"/><circle cx="17" cy="16" r="3" fill="currentColor"/></svg>
       </button>
@@ -43,125 +46,125 @@
       <form id="sim-form" class="card form" novalidate>
         <h2 id="sim-heading">Simulation</h2>
 
-        <fieldset>
-          <legend>Spiel</legend>
-          <div class="grid2">
-            <label>Variante
-              <select id="sim-variant">
-                <option value="european">Europäisch (0)</option>
-                <option value="american">Amerikanisch (0/00)</option>
-              </select>
+        <details class="form-section" data-section="strategy" open>
+          <summary><span class="section-title">Strategie</span><span class="section-summary" id="sum-strategy"></span></summary>
+          <div class="section-body">
+            <label>Strategie
+              <select id="sim-strategy"></select>
             </label>
-            <label>Sonderregel
-              <select id="sim-rule">
-                <option value="none">keine</option>
-                <option value="la_partage">La Partage</option>
-                <option value="en_prison">En Prison</option>
-              </select>
-            </label>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Strategie</legend>
-          <label>Strategie
-            <select id="sim-strategy"></select>
-          </label>
-          <p class="hint" id="sim-strategy-desc"></p>
-          <div id="sim-params" class="grid2"></div>
-          <div class="link-row">
-            <button type="button" class="btn-link" id="sim-edit-strategy">Im Editor öffnen</button>
-            <button type="button" class="btn-link" id="sim-reset-params">Parameter zurücksetzen</button>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Kapital und Tisch</legend>
-          <div class="grid2">
-            <label>Startkapital <input id="sim-bankroll" type="number" min="0" step="any" value="1000" inputmode="decimal"></label>
-            <label>Basiseinsatz <input id="sim-basebet" type="number" min="0.01" step="any" value="10" inputmode="decimal"></label>
-            <label>Tischminimum <input id="sim-min" type="number" min="0.01" step="any" value="1" inputmode="decimal"></label>
-            <label>Tischmaximum <input id="sim-max" type="number" min="0.01" step="any" value="1000" inputmode="decimal"></label>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Lauf-Ende</legend>
-          <p class="hint">Ein Lauf endet bei der ersten erfüllten Bedingung.</p>
-          <div class="end-list">
-            <label class="end-row">
-              <input type="checkbox" id="end-bust" checked>
-              <span class="end-name">Pleite</span>
-              <small class="end-note">Kontostand unter Mindesteinsatz</small>
-            </label>
-            <div class="end-row">
-              <input type="checkbox" id="end-target-on" aria-label="Zielkapital aktiv">
-              <label class="end-name" for="end-target">Zielkapital</label>
-              <input type="number" id="end-target" value="2000" min="0" step="any" inputmode="decimal">
-            </div>
-            <div class="end-row">
-              <input type="checkbox" id="end-spins-on" checked aria-label="Feste Spinzahl aktiv">
-              <label class="end-name" for="end-spins">Feste Spinzahl</label>
-              <input type="number" id="end-spins" value="100" min="1" step="1" inputmode="numeric">
-            </div>
-            <div class="end-row">
-              <input type="checkbox" id="end-stoploss-on" aria-label="Stop-Loss aktiv">
-              <label class="end-name" for="end-stoploss">Stop-Loss (Verlust)</label>
-              <input type="number" id="end-stoploss" value="500" min="0" step="any" inputmode="decimal">
-            </div>
-            <div class="end-row">
-              <input type="checkbox" id="end-wingoal-on" aria-label="Gewinnziel aktiv">
-              <label class="end-name" for="end-wingoal">Gewinnziel (Gewinn)</label>
-              <input type="number" id="end-wingoal" value="500" min="0" step="any" inputmode="decimal">
-            </div>
-            <div class="end-row">
-              <input type="checkbox" checked disabled data-always-disabled="true" aria-label="Sicherheitsgrenze immer aktiv">
-              <label class="end-name" for="end-safety">Sicherheitsgrenze <small>(immer aktiv)</small></label>
-              <input type="number" id="end-safety" value="1000000" min="1" step="1" inputmode="numeric">
+            <p class="hint" id="sim-strategy-desc"></p>
+            <div id="sim-params" class="grid2"></div>
+            <div class="link-row">
+              <button type="button" class="btn-link" id="sim-edit-strategy">Im Editor öffnen</button>
+              <button type="button" class="btn-link" id="sim-reset-params">Parameter zurücksetzen</button>
             </div>
           </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Läufe und Seed</legend>
-          <div class="grid2">
-            <label>Anzahl Läufe <input id="sim-runs" type="number" min="1" max="1000000" step="1" value="1000" inputmode="numeric"></label>
-            <label>Seed
-              <span class="input-button">
-                <input id="sim-seed" type="text" inputmode="numeric" autocomplete="off" placeholder="leer = zufällig">
-                <button type="button" class="btn icon" id="sim-seed-random" title="Neuen zufälligen Seed erzeugen" aria-label="Zufälliger Seed">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="16" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="16" cy="8" r="1.6"/><circle cx="8" cy="16" r="1.6"/></svg>
-                </button>
-              </span>
-            </label>
-          </div>
-        </fieldset>
-
-        <details class="debug-box" id="sim-debug">
-          <summary>Debug: Ergebnisse vorgeben <span class="badge danger" id="sim-debug-badge" hidden>aktiv</span></summary>
-          <label>Vorgegebene Ergebnisse
-            <input id="sim-forced" type="text" autocomplete="off" placeholder="z. B. 31, 0, 00">
-          </label>
-          <p class="field-error" id="sim-forced-error"></p>
-          <div class="grid2">
-            <label>Gilt für
-              <select id="sim-forced-scope">
-                <option value="first">nur Lauf 1</option>
-                <option value="all">jeden Lauf</option>
-              </select>
-            </label>
-            <label class="check"><input type="checkbox" id="sim-forced-stats"> Debug-Läufe in die Statistik aufnehmen</label>
-          </div>
-          <p class="hint">Vorgegebene Ergebnisse ersetzen die ersten Spins eines Laufs. Solche Läufe sind im Export als <code>debug</code> markiert und zählen standardmäßig nicht in der Auswertung.</p>
         </details>
-
-        <details>
-          <summary>Verlauf aufzeichnen</summary>
-          <div class="grid2">
-            <label>Läufe mit Verlauf <input id="sim-record-runs" type="number" min="0" step="1" value="5" inputmode="numeric"></label>
-            <label>Höchstens Spins <input id="sim-record-max" type="number" min="0" step="1" value="100000" inputmode="numeric"></label>
+        <details class="form-section" data-section="table">
+          <summary><span class="section-title">Spiel und Tisch</span><span class="section-summary" id="sum-table"></span></summary>
+          <div class="section-body">
+            <div class="grid2">
+              <label>Variante
+                <select id="sim-variant">
+                  <option value="european">Europäisch (0)</option>
+                  <option value="american">Amerikanisch (0/00)</option>
+                </select>
+              </label>
+              <label>Sonderregel
+                <select id="sim-rule">
+                  <option value="none">keine</option>
+                  <option value="la_partage">La Partage</option>
+                  <option value="en_prison">En Prison</option>
+                </select>
+              </label>
+            </div>
+            <div class="grid2">
+              <label>Startkapital <input id="sim-bankroll" type="number" min="0" step="any" value="1000" inputmode="decimal"></label>
+              <label>Basiseinsatz <input id="sim-basebet" type="number" min="0.01" step="any" value="10" inputmode="decimal"></label>
+              <label>Tischminimum <input id="sim-min" type="number" min="0.01" step="any" value="1" inputmode="decimal"></label>
+              <label>Tischmaximum <input id="sim-max" type="number" min="0.01" step="any" value="1000" inputmode="decimal"></label>
+            </div>
           </div>
-          <p class="hint">Der Verlauf (eine Zeile pro Wette) wird für die ersten Läufe gespeichert. Die Zusammenfassung enthält immer alle Läufe.</p>
+        </details>
+        <details class="form-section" data-section="end">
+          <summary><span class="section-title">Lauf-Ende</span><span class="section-summary" id="sum-end"></span></summary>
+          <div class="section-body">
+            <p class="hint">Ein Lauf endet bei der ersten erfüllten Bedingung.</p>
+            <div class="end-list">
+              <label class="end-row">
+                <input type="checkbox" id="end-bust" checked>
+                <span class="end-name">Pleite</span>
+                <small class="end-note">Kontostand unter Mindesteinsatz</small>
+              </label>
+              <div class="end-row">
+                <input type="checkbox" id="end-target-on" aria-label="Zielkapital aktiv">
+                <label class="end-name" for="end-target">Zielkapital</label>
+                <input type="number" id="end-target" value="2000" min="0" step="any" inputmode="decimal">
+              </div>
+              <div class="end-row">
+                <input type="checkbox" id="end-spins-on" checked aria-label="Feste Spinzahl aktiv">
+                <label class="end-name" for="end-spins">Feste Spinzahl</label>
+                <input type="number" id="end-spins" value="100" min="1" step="1" inputmode="numeric">
+              </div>
+              <div class="end-row">
+                <input type="checkbox" id="end-stoploss-on" aria-label="Stop-Loss aktiv">
+                <label class="end-name" for="end-stoploss">Stop-Loss (Verlust)</label>
+                <input type="number" id="end-stoploss" value="500" min="0" step="any" inputmode="decimal">
+              </div>
+              <div class="end-row">
+                <input type="checkbox" id="end-wingoal-on" aria-label="Gewinnziel aktiv">
+                <label class="end-name" for="end-wingoal">Gewinnziel (Gewinn)</label>
+                <input type="number" id="end-wingoal" value="500" min="0" step="any" inputmode="decimal">
+              </div>
+              <div class="end-row">
+                <input type="checkbox" checked disabled data-always-disabled="true" aria-label="Sicherheitsgrenze immer aktiv">
+                <label class="end-name" for="end-safety">Sicherheitsgrenze <small>(immer aktiv)</small></label>
+                <input type="number" id="end-safety" value="1000000" min="1" step="1" inputmode="numeric">
+              </div>
+            </div>
+          </div>
+        </details>
+        <details class="form-section" data-section="runs">
+          <summary><span class="section-title">Läufe und Seed</span><span class="section-summary" id="sum-runs"></span></summary>
+          <div class="section-body">
+            <div class="grid2">
+              <label>Anzahl Läufe <input id="sim-runs" type="number" min="1" max="1000000" step="1" value="1000" inputmode="numeric"></label>
+              <label>Seed
+                <span class="input-button">
+                  <input id="sim-seed" type="text" inputmode="numeric" autocomplete="off" placeholder="leer = zufällig">
+                  <button type="button" class="btn icon" id="sim-seed-random" title="Neuen zufälligen Seed erzeugen" aria-label="Zufälliger Seed">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="16" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="16" cy="8" r="1.6"/><circle cx="8" cy="16" r="1.6"/></svg>
+                  </button>
+                </span>
+              </label>
+            </div>
+          </div>
+        </details>
+        <details class="form-section debug-section" data-section="advanced" id="sim-debug">
+          <summary><span class="section-title">Erweitert</span><span class="section-summary" id="sum-advanced"></span></summary>
+          <div class="section-body">
+            <h4 class="sub-title">Debug: Ergebnisse vorgeben <span class="badge danger" id="sim-debug-badge" hidden>aktiv</span></h4>
+            <label>Vorgegebene Ergebnisse
+              <input id="sim-forced" type="text" autocomplete="off" placeholder="z. B. 31, 0, 00">
+            </label>
+            <p class="field-error" id="sim-forced-error"></p>
+            <div class="grid2">
+              <label>Gilt für
+                <select id="sim-forced-scope">
+                  <option value="first">nur Lauf 1</option>
+                  <option value="all">jeden Lauf</option>
+                </select>
+              </label>
+              <label class="check"><input type="checkbox" id="sim-forced-stats"> Debug-Läufe in die Statistik aufnehmen</label>
+            </div>
+            <p class="hint">Vorgegebene Ergebnisse ersetzen die ersten Spins eines Laufs. Solche Läufe sind im Export als <code>debug</code> markiert und zählen standardmäßig nicht in der Auswertung.</p>
+            <h4 class="sub-title">Verlauf aufzeichnen</h4>
+            <div class="grid2">
+              <label>Läufe mit Verlauf <input id="sim-record-runs" type="number" min="0" step="1" value="5" inputmode="numeric"></label>
+              <label>Höchstens Spins <input id="sim-record-max" type="number" min="0" step="1" value="100000" inputmode="numeric"></label>
+            </div>
+            <p class="hint">Der Verlauf (eine Zeile pro Wette) wird für die ersten Läufe gespeichert. Die Zusammenfassung enthält immer alle Läufe.</p>
+          </div>
         </details>
 
         <p class="form-error" id="sim-error" role="alert"></p>
@@ -180,12 +183,83 @@
           <h2>Ergebnis</h2>
           <p class="empty">Noch keine Simulation. Wähle links Strategie und Einstellungen und starte die Simulation.</p>
         </section>
-        <section class="card" id="sim-compare">
-          <div class="card-head">
-            <h2>Vergleich</h2>
+        <details class="card collapsible-card" id="sim-compare">
+          <summary><span class="section-title">Vergleich</span><span class="section-summary" id="sim-compare-count"></span></summary>
+          <div class="card-head compare-head">
+            <p class="hint">Jede fertige Simulation landet hier. „Übernehmen“ lädt ihre Einstellungen zurück ins Formular.</p>
             <button type="button" class="btn small" id="sim-compare-clear">Leeren</button>
           </div>
           <div id="sim-compare-body"></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- Optimierung -->
+  <section id="tab-optimierung" class="tab-panel" hidden aria-labelledby="opt-heading">
+    <div class="layout-sim">
+      <form id="opt-form" class="card form" novalidate>
+        <h2 id="opt-heading">Optimierung</h2>
+        <p class="hint">Probiert Kombinationen von Strategie- und Tischparametern aus und zeigt, unter welchen Bedingungen ein Ziel am besten und am schlechtesten erreicht wird.</p>
+        <details class="form-section" data-section="opt-base" open>
+          <summary><span class="section-title">Grundlage</span><span class="section-summary" id="sum-opt-base"></span></summary>
+          <div class="section-body">
+            <label>Strategie <select id="opt-strategy"></select></label>
+            <p class="hint" id="opt-base-info"></p>
+            <button type="button" class="btn-link" id="opt-goto-sim">Grundlage im Simulationsformular ändern</button>
+          </div>
+        </details>
+        <details class="form-section" data-section="opt-space" open>
+          <summary><span class="section-title">Was darf variieren</span><span class="section-summary" id="sum-opt-space"></span></summary>
+          <div class="section-body">
+            <p class="hint">Stelle jeden Parameter auf „fix“ (Wert aus dem Simulationsformular) oder „variieren“ (Bereich oder Auswahl).</p>
+            <h4 class="sub-title">Strategie</h4>
+            <div id="opt-space-strategy" class="space-list"></div>
+            <h4 class="sub-title">Tisch und Einsatz</h4>
+            <div id="opt-space-table" class="space-list"></div>
+            <p class="meta-line" id="opt-combos"></p>
+          </div>
+        </details>
+        <details class="form-section" data-section="opt-goal" open>
+          <summary><span class="section-title">Ziel</span><span class="section-summary" id="sum-opt-goal"></span></summary>
+          <div class="section-body">
+            <label>Hauptziel <select id="opt-goal"></select></label>
+            <div id="opt-metric-options" class="metric-options"></div>
+            <h4 class="sub-title">Bedingungen</h4>
+            <p class="hint">Versuche, die eine Bedingung verletzen, landen in der Rangliste hinten.</p>
+            <div id="opt-conditions" class="condition-list"></div>
+            <button type="button" class="btn small" id="opt-add-condition">Bedingung hinzufügen</button>
+          </div>
+        </details>
+        <details class="form-section" data-section="opt-effort">
+          <summary><span class="section-title">Aufwand</span><span class="section-summary" id="sum-opt-effort"></span></summary>
+          <div class="section-body">
+            <div class="grid2">
+              <label>Höchstens Versuche <input id="opt-budget" type="number" min="1" max="2000" step="1" value="60" inputmode="numeric"></label>
+              <label>Läufe je Versuch <input id="opt-runs" type="number" min="10" max="100000" step="1" value="200" inputmode="numeric"></label>
+              <label>Bestätigen: je beste und schlechteste <input id="opt-finalists" type="number" min="0" max="50" step="1" value="5" inputmode="numeric"></label>
+              <label>Läufe zur Bestätigung <input id="opt-confirm-runs" type="number" min="10" max="1000000" step="1" value="1000" inputmode="numeric"></label>
+              <label>Parallel <select id="opt-workers"></select></label>
+            </div>
+            <p class="hint">Gibt es mehr Kombinationen als Versuche, wird zufällig (aus dem Seed) ausgewählt. Alle Versuche spielen mit denselben Kugelfolgen. Die besten und schlechtesten werden danach mit einem neuen Seed und mehr Läufen bestätigt.</p>
+          </div>
+        </details>
+
+        <p class="form-error" id="opt-error" role="alert"></p>
+        <div class="actions sticky-actions">
+          <button type="submit" class="btn primary" id="opt-start">Optimierung starten</button>
+          <button type="button" class="btn" id="opt-abort" disabled>Abbrechen</button>
+        </div>
+        <div class="progress" id="opt-progress" hidden>
+          <div class="bar"><span id="opt-progress-bar"></span></div>
+          <p id="opt-progress-text" class="hint"></p>
+        </div>
+      </form>
+
+      <div class="sim-output">
+        <section class="card" id="opt-results" aria-live="polite">
+          <h2>Ergebnis</h2>
+          <p class="empty">Noch keine Optimierung. Wähle links, was variieren darf und welches Ziel zählt.</p>
         </section>
       </div>
     </div>
@@ -428,6 +502,11 @@
       <h2 id="help-heading">Hilfe</h2>
       <h3>Simulation</h3>
       <p>Eine Strategie spielt automatisch viele Läufe im Schnelldurchlauf. Jeder Lauf beginnt mit dem Startkapital und endet bei der ersten erfüllten Ende-Bedingung. Die Auswertung zeigt Endkontostände, Pleite-Quote, Drawdown und die Verteilung der Endkontostände: Jeder Balken zählt, wie viele Läufe mit diesem Kontostand (bzw. in diesem Bereich) endeten. Orange liegt unter dem Startkapital, blau darüber. Gibt es nur wenige verschiedene Endstände, etwa nur 0 oder das Zielkapital, steht für jeden Wert ein eigener Balken. Der Seed macht jede Session reproduzierbar: gleicher Seed, gleiche Einstellungen und gleiche Strategie ergeben exakt dasselbe Ergebnis.</p>
+      <h3>Aufbau</h3>
+      <p>Die Formulare sind in aufklappbare Abschnitte geteilt. Zugeklappt zeigt jeder Abschnitt in einer Zeile, was eingestellt ist. Ergebnisse stehen in Reitern (z. B. Übersicht, Verteilung, Einzellauf, Export), damit nicht alles gleichzeitig auf dem Bildschirm ist.</p>
+      <h3>Optimierung</h3>
+      <p>Probiert Kombinationen von Strategie- und Tischparametern aus und zeigt, unter welchen Bedingungen ein Ziel am besten und am schlechtesten erreicht wird. Für jeden Parameter wählst du „fix“ (Wert aus dem Simulationsformular) oder „variieren“ (Bereich von–bis mit Schritt bzw. Auswahl). Dazu ein Hauptziel, z. B. „Anteil Läufe mit mindestens N Spins“ oder „Anteil Läufe mit großem Peak“, und beliebig viele Bedingungen, z. B. „Pleite-Quote höchstens 30 %“.</p>
+      <p>Alle Versuche spielen mit denselben Kugelfolgen, damit Unterschiede von den Parametern kommen und nicht vom Zufall. Die besten und schlechtesten Versuche werden danach mit einem neuen Seed und mehr Läufen nachgerechnet: Liegt die Bestätigung weit unter der Suche, war der Platz eher Glück. „Einfluss“ zeigt, welcher Parameter am stärksten wirkt. „Übernehmen“ bzw. „Simulieren“ lädt einen Versuch in die Simulation.</p>
       <h3>Manuell</h3>
       <p>Jeton in der Leiste unter dem Tisch wählen und auf den Tisch tippen. Der Schalter mit dem Minus (grau = aus, farbig = an) lässt Tippen Jetons wieder wegnehmen, der Mülleimer nimmt alle Einsätze vom Tisch. Jetons anlegen, löschen und aktiv/inaktiv schalten geht in den Einstellungen (Zahnrad). Die Mitte einer Zahl ist Plein, die Linie zwischen zwei Zahlen ein Split, die Kreuzung von vier Zahlen ein Corner. Am rechten Rand liegen Street (Mitte der Reihe) und Sixline (Linie zwischen zwei Reihen). An der Linie zur Null liegen die Null-Wetten (Split, Trio, First Four bzw. Basket am rechten Rand). Am Computer zeigt das Überfahren mit der Maus, welche Zahlen eine Wette abdeckt.</p>
       <h3>Einzellauf</h3>
@@ -442,7 +521,7 @@
       <h3>Strategien</h3>
       <p>Strategien sind kleine JavaScript-Objekte mit <code>name</code> und <code>nextBets(ctx)</code>. Die Vorlage „Eigene Strategie (Vorlage)“ zeigt alle Felder. Eigene Strategien lassen sich speichern, als <code>.js</code> oder <code>.json</code> herunterladen und wieder hochladen.</p>
       <h3>Export</h3>
-      <p>Der CSV-Export ist Standard-CSV (Komma, Punkt, UTF-8) mit einer Zeile pro Wette im Verlauf und einer Zeile pro Lauf in der Zusammenfassung. Das Format ist in der Dokumentation beschrieben.</p>
+      <p>Der CSV-Export ist Standard-CSV (Komma, Punkt, UTF-8) mit einer Zeile pro Wette im Verlauf und einer Zeile pro Lauf in der Zusammenfassung. Die Optimierung exportiert eine Zeile pro Versuch. Das Format ist in der Dokumentation beschrieben.</p>
       <h3>Mehr</h3>
       <ul>
         <li><a href="https://github.com/Ufo391/CasinoStrategyAnalyzer/tree/main/docs" target="_blank" rel="noopener">Dokumentation auf GitHub</a></li>
