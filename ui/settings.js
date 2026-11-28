@@ -129,7 +129,7 @@ function renderTracks() {
     radio.addEventListener('change', () => activateTrack(t.id));
     return h('li', { class: active ? 'active' : '' },
       h('label', { class: 'track-pick' }, radio,
-        h('span', { class: 'track-text' }, h('strong', {}, t.name || 'Ohne Namen'), h('small', {}, t.url))),
+        h('span', { class: 'track-text', title: t.name ? `${t.name}\n${t.url}` : t.url }, h('strong', {}, t.name || 'Ohne Namen'), h('small', {}, t.url))),
       h('button', {
         type: 'button', class: 'icon-btn small danger', 'aria-label': `${t.name || t.url} löschen`, title: 'Link löschen',
         onclick: () => removeTrack(t.id),

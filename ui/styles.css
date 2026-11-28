@@ -807,20 +807,23 @@ table.data tr.hit td { background: color-mix(in srgb, var(--focus) 18%, transpar
 @media (prefers-reduced-motion: reduce) { .nav-label.done { animation: none; } }
 
 /* Musik: mehrere Links, einer aktiv */
-.track-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
-.track-list li { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; background: var(--surface); }
+/* minmax(0, 1fr): sonst macht ein langer Titel (nowrap) die Spalte und damit die ganze Seite breiter */
+.track-list { list-style: none; margin: 8px 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.track-list li { display: flex; align-items: center; gap: 8px; min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; background: var(--surface); }
+.track-list li > button { flex: none; }
 .track-list li.active { border-color: var(--accent); background: var(--accent-soft); }
 .track-list li.empty-item { border-style: dashed; color: var(--muted); font-size: 0.88rem; }
 .track-pick { flex: 1; min-width: 0; display: flex; flex-direction: row; align-items: center; gap: 10px; cursor: pointer; margin: 0; }
 .track-pick input { flex: none; width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
 .track-text { display: flex; flex-direction: column; min-width: 0; }
-.track-text strong { font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Langer Titel: höchstens zwei Zeilen, dann „…“ */
+.track-text strong { font-size: 0.92rem; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .track-text small { color: var(--muted); font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .track-add { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 6px; margin-top: 6px; }
 @media (max-width: 520px) { .track-add { grid-template-columns: minmax(0, 1fr) auto; } .track-add input[type="url"] { grid-column: 1 / -1; } }
 
 /* Presets für Spiel und Tisch */
-.presets { display: grid; gap: 6px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px dashed var(--border); }
+.presets { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px dashed var(--border); }
 .preset-row { display: flex; gap: 6px; align-items: center; }
 .preset-row select, .preset-row input { flex: 1; min-width: 0; }
 .presets .field-error:empty { display: none; }
