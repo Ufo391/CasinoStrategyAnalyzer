@@ -7,6 +7,15 @@
 // Tischmaximum überschritten: neue Serie. Nicht genug Guthaben: den Rest setzen.
 // La Partage (halber Verlust) zählt als Verlust. En Prison: ein gefangener Einsatz zählt weder
 // als Gewinn noch als Verlust.
+
+/**
+ * Einheit: der Basiseinsatz, mindestens das Minimum der Wettart am Tisch (Tischlimit je Feldtyp;
+ * liegt die Wette allein auf dem Tisch, auch der Mindest-Gesamteinsatz je Spin).
+ */
+function unitOf(ctx) {
+  return Math.max(ctx.params.baseBet, ctx.limitFor(ctx.params.betType).min, ctx.limits.total.min ?? 0);
+}
+
 export default {
   name: 'Grand Martingale',
   description: 'Nach Verlust verdoppeln plus eine Einheit (1, 3, 7, 15 …), nach Gewinn zurück zum Basiseinsatz.',
@@ -22,18 +31,18 @@ export default {
   },
 
   init(ctx) {
-    ctx.state.bet = ctx.params.baseBet;
+    ctx.state.bet = unitOf(ctx);
   },
 
   nextBets(ctx) {
-    if (ctx.state.bet > ctx.limits.max) ctx.state.bet = ctx.params.baseBet;
+    if (ctx.state.bet > ctx.limitFor(ctx.params.betType).max) ctx.state.bet = unitOf(ctx);
     return [{ type: ctx.params.betType, amount: Math.min(ctx.state.bet, ctx.available) }];
   },
 
   onResult(ctx, result) {
     const outcome = result.bets.find((o) => o.bet.type === ctx.params.betType);
     if (!outcome || outcome.status === 'imprisoned') return;
-    if (outcome.won) ctx.state.bet = ctx.params.baseBet;
-    else ctx.state.bet = outcome.bet.amount * 2 + ctx.params.baseBet;
+    if (outcome.won) ctx.state.bet = unitOf(ctx);
+    else ctx.state.bet = outcome.bet.amount * 2 + unitOf(ctx);
   },
 };

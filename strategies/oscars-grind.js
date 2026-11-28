@@ -10,6 +10,15 @@
 //
 // Tischmaximum überschritten: neue Serie (der Rückstand wird abgeschrieben). Nicht genug
 // Guthaben: den Rest setzen.
+
+/**
+ * Einheit: der Basiseinsatz, mindestens das Minimum der Wettart am Tisch (Tischlimit je Feldtyp;
+ * liegt die Wette allein auf dem Tisch, auch der Mindest-Gesamteinsatz je Spin).
+ */
+function unitOf(ctx) {
+  return Math.max(ctx.params.baseBet, ctx.limitFor(ctx.params.betType).min, ctx.limits.total.min ?? 0);
+}
+
 export default {
   name: "Oscar's Grind",
   description: 'Je Serie +1 Einheit: nach Gewinn eine Einheit mehr (bis höchstens +1 erreicht ist), nach Verlust gleich.',
@@ -25,21 +34,21 @@ export default {
   },
 
   init(ctx) {
-    ctx.state.bet = ctx.params.baseBet;
+    ctx.state.bet = unitOf(ctx);
     ctx.state.seriesProfit = 0;
     ctx.state.series = 0; // abgeschlossene Serien
   },
 
   nextBets(ctx) {
-    if (ctx.state.bet > ctx.limits.max) {
-      ctx.state.bet = ctx.params.baseBet;
+    if (ctx.state.bet > ctx.limitFor(ctx.params.betType).max) {
+      ctx.state.bet = unitOf(ctx);
       ctx.state.seriesProfit = 0;
     }
     return [{ type: ctx.params.betType, amount: Math.min(ctx.state.bet, ctx.available) }];
   },
 
   onResult(ctx, result) {
-    const unit = ctx.params.baseBet;
+    const unit = unitOf(ctx);
     ctx.state.seriesProfit = Math.round((ctx.state.seriesProfit + result.payout) * 100) / 100;
     if (ctx.state.seriesProfit >= unit - 1e-9) {
       ctx.state.series += 1;

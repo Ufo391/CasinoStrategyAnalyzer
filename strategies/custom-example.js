@@ -45,7 +45,8 @@ export default {
     // ctx.startBankroll  Kontostand zu Lauf-Beginn
     // ctx.spin           Nummer des kommenden Spins (ab 1)
     // ctx.history        letzte Ergebnisse, älteste zuerst: [{ number, color, forced }]
-    // ctx.limits         Tischlimit { min, max } pro Wette
+    // ctx.limits         Tischlimits: { min, max } Standard je Wette, types (je Feldtyp), total (je Spin)
+    // ctx.limitFor(type) Grenzen einer Wette dieser Art, z. B. ctx.limitFor('rot') → { min: 5, max: 3000 }
     // ctx.variant        'european' oder 'american'
     // ctx.rule           'none', 'la_partage' oder 'en_prison'
     // ctx.lastBets       Wetten des letzten Spins
@@ -58,14 +59,17 @@ export default {
 
     if (ctx.state.streak < ctx.params.streakLength) return []; // aussetzen
 
-    const base = Math.min(ctx.params.baseBet, ctx.limits.max);
     const opposite = ctx.state.streakColor === 'rot' ? 'schwarz' : 'rot';
+    // Innerhalb der Tischlimits der Wettart (Minimum und Maximum je Feldtyp).
+    const even = ctx.limitFor(opposite);
+    const base = Math.min(Math.max(ctx.params.baseBet, even.min), even.max);
     const bets = [{ type: opposite, amount: base }];
 
     if (ctx.params.dozenBet) {
       const seen = ctx.state.dozenLastSeen;
       const oldest = seen.indexOf(Math.min(...seen)) + 1; // 1, 2 oder 3
-      bets.push({ type: 'dutzend', fields: [oldest], amount: Math.max(ctx.limits.min, base / 2) });
+      const dozen = ctx.limitFor('dutzend');
+      bets.push({ type: 'dutzend', fields: [oldest], amount: Math.min(Math.max(dozen.min, base / 2), dozen.max) });
     }
 
     // Weitere Beispiele für Wettarten:

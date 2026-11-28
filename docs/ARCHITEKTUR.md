@@ -20,7 +20,8 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 | `engine/games/index.js` | Verzeichnis der Spiele (`createGame(name, options)`) |
 | `engine/rng.js` | Zufallsgenerator mit Seed, deterministisch, Seed-Ableitung je Lauf |
 | `engine/forced.js` | Debug: Warteschlange festgelegter Ergebnisse, Eingabe-Parser |
-| `engine/session.js` | Tisch-Session: Kontostand, Tischlimit, Prüfung der Wetten, Abrechnung eines Spins, Drawdown |
+| `engine/limits.js` | Tischlimits: Standard, Limits je Feldtyp (nach Auszahlung), Gesamteinsatz je Spin; Prüfung, kleinster Einsatz, Beschreibung, Vorlagen (siehe [SPIELE.md](SPIELE.md#tischlimits)) |
+| `engine/session.js` | Tisch-Session: Kontostand, Tischlimits je Feldtyp und je Spin, Prüfung der Wetten mit Grund (`code`), „kann nicht mehr setzen“, Abrechnung eines Spins, Drawdown |
 | `engine/simulator.js` | Lauf-Schleife, Ende-Bedingungen, Kontext `ctx` für Strategien, Aufzeichnung |
 | `engine/stats.js` | Auswertung: Mittelwert, Median, Pleite-Quote, Peak, Drawdown, Ende-Gründe, Histogramm, Ranglisten, Zählung großer/flacher Peaks und Drawdowns |
 | `engine/optimizer.js` | Optimierung: Kennzahlen je Versuch, Bereiche und Kombinationen, Konfiguration je Versuch, Bedingungen, Rangfolge, Einfluss je Parameter (siehe [OPTIMIERUNG.md](OPTIMIERUNG.md)) |
@@ -33,6 +34,7 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 | `ui/simulation.js` | Formular in aufklappbaren Abschnitten mit Zusammenfassung, Worker-Steuerung, Ergebnis in Reitern (Übersicht mit ausblendbaren Kacheln, Einzellauf, Peaks & Drawdowns, Verteilung über `ui/histogram.js`, Export), Vergleich |
 | `ui/spin-table.js` | Spin-Tabelle mit Blätterleiste (Spin, Zahl, Gewinn, Kontostand, Wette), gemeinsam für Einzellauf und Play |
 | `ui/table-presets.js` | Presets für „Spiel und Tisch“: Speicher und Bedienelement, gemeinsam für Simulator und Play |
+| `ui/limits-editor.js` | Bereich „Limits je Feldtyp und je Spin“ mit eigenen Limit-Presets und Vorlagen, gemeinsam für Simulator und Play |
 | `ui/optimizer.js` | Bereich Optimizer: Formular, Worker-Pool, Suche und Bestätigung, Ergebnis (Beste, Schlechteste, Einfluss, alle Versuche, Export) |
 | `ui/session-store.js` | Gespeicherte Sessions in IndexedDB (Konfiguration, Strategie-Code, Abschnitte je Lauf, Ergebnis) für „Laden“ im Vergleich |
 | `ui/code-editor.js` | Code-Editor der Strategien mit CodeMirror 6 (`vendor/codemirror.js`): VS-Code-Farben, Falten, Fehlermarkierung |
@@ -55,7 +57,7 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 
 ## Datenfluss eines Spins
 1. Die Strategie (oder im manuellen Modus der Nutzer) liefert Wetten.
-2. `session.checkBets` prüft jede Wette: Wettart und Felder (Spiel), Tischlimit, verfügbares Guthaben. Abgelehnte Wetten werden mit Grund gemeldet.
+2. `session.checkBets` prüft jede Wette: Wettart und Felder (Spiel), Tischlimit ihres Feldtyps, höchster Gesamteinsatz je Spin, verfügbares Guthaben; danach den Mindest-Gesamteinsatz. Abgelehnte Wetten werden mit Grund und `code` gemeldet. In der Simulation prüft `session.cannotAfford`, ob die Strategie setzen will, das Geld aber für keine ihrer Wetten reicht; dann endet der Lauf als pleite, ohne zu drehen (`session.playChecked` spielt sonst die schon geprüften Wetten).
 3. Der Zufallsgenerator zieht ein Ergebnis. Liegt ein vorgegebenes Ergebnis in der Warteschlange, ersetzt es das gezogene. Der Generator wird trotzdem weitergeschaltet, damit die späteren Spins nicht davon abhängen.
 4. `game.settle` rechnet alle Wetten ab, inklusive Sonderregeln.
 5. Kontostand, Höchststand und Drawdown werden fortgeschrieben.
@@ -89,13 +91,15 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 | `builtinParams` | geänderte Parameter der mitgelieferten Strategien |
 | `simSettings` | zuletzt verwendete Simulations-Einstellungen |
 | `comparisons` | Vergleichsliste der letzten 30 Simulationen |
-| `manualSession` | laufende manuelle Session (Eingaben je Spin) |
+| `manualSession` | laufende manuelle Session (Eingaben je Spin; Einstellungen samt `types` und `total` der Tischlimits) |
 | `manualChip` | gewählter Jetonwert |
 | `manualChips` | alle Jetons (Wert, Farbe, Standard oder eigener, aktiv) |
 | `evalThresholds` | Schwellen für große Peaks (€), Drawdowns (%) und Endkontostand (€) |
 | `spinPageSize` | Spins je Seite der Spin-Tabelle (Einzellauf und Play) |
 | `kpiHidden` | ausgeblendete Kacheln der Übersicht |
-| `tablePresets` | Presets für „Spiel und Tisch“ (Name, Variante, Sonderregel, Startkapital, Basiseinsatz, Tischlimit) |
+| `tablePresets` | Presets für „Spiel und Tisch“ (Name, Variante, Sonderregel, Startkapital, Basiseinsatz, Tischlimit mit `types` und `total`) |
+| `limitPresets` | eigene Limit-Presets `[{ name, limits: { min, max, types, total } }]` (die Vorlagen stehen im Code) |
+| `simLimitExtras` | Limits je Feldtyp und je Spin des Simulationsformulars (`{ types, total }`; Standard steht in `simSettings`) |
 | `strategiesInactive` | ids der inaktiven Strategien |
 | `runOrder`, `runTopCount` | gewählte Reihenfolge und Länge der Top-Liste im Einzellauf |
 | `simSections`, `simResultTab` | offene Abschnitte des Simulationsformulars, zuletzt gewählter Ergebnis-Reiter |

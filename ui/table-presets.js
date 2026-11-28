@@ -1,14 +1,16 @@
-// Presets für „Spiel und Tisch“: Variante, Sonderregel, Startkapital, Basiseinsatz und Tischlimit unter
-// einem Namen speichern und laden. Gemeinsam für Simulator und Play (Play nutzt keinen Basiseinsatz).
+// Presets für „Spiel und Tisch“: Variante, Sonderregel, Startkapital, Basiseinsatz und Tischlimit (mit Limits
+// je Feldtyp und je Spin) unter einem Namen speichern und laden. Gemeinsam für Simulator und Play (Play nutzt
+// keinen Basiseinsatz). Nur die Tischlimits haben eigene Presets in ui/limits-editor.js.
 import { h, money, toast } from './dom.js';
 import * as storage from './storage.js';
+import { hasExtraLimits } from '../engine/limits.js';
 
 const KEY = 'tablePresets';
 const VARIANTS = { european: 'Europäisch', american: 'Amerikanisch' };
 const RULES = { none: 'ohne Sonderregel', la_partage: 'La Partage', en_prison: 'En Prison' };
 const listeners = new Set();
 
-/** Gespeicherte Presets: [{ name, variant, rule, startBankroll, baseBet?, min, max }]. */
+/** Gespeicherte Presets: [{ name, variant, rule, startBankroll, baseBet?, min, max, types?, total? }]. */
 export function list() {
   const items = storage.load(KEY, []);
   return Array.isArray(items) ? items : [];
@@ -43,6 +45,7 @@ export function describe(p) {
   const parts = [VARIANTS[p.variant] ?? p.variant, RULES[p.rule] ?? p.rule, `Start ${money(p.startBankroll)}`];
   if (p.baseBet !== undefined && p.baseBet !== null) parts.push(`Basis ${money(p.baseBet)}`);
   parts.push(`Tisch ${money(p.min)}–${money(p.max)}`);
+  if (hasExtraLimits(p)) parts.push('Limits je Feldtyp');
   return parts.join(' · ');
 }
 

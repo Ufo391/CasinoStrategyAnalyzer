@@ -5,6 +5,7 @@ import { numberIndex } from './games/roulette.js';
 import { createRng, deriveSeed } from './rng.js';
 import { createForcedQueue } from './forced.js';
 import { createTableSession, round2 } from './session.js';
+import { normalizeLimits, betRange } from './limits.js';
 import { wrapRuntimeError, StrategyError } from './strategy-loader.js';
 import { summarize, END_REASONS, isLiquid, liquidRuns } from './stats.js';
 
@@ -53,10 +54,7 @@ export function normalizeConfig(input = {}) {
   if (!Number.isFinite(cfg.startBankroll) || cfg.startBankroll < 0) throw new Error('Startkapital muss 0 oder größer sein.');
   cfg.baseBet = Number(cfg.baseBet);
   if (!Number.isFinite(cfg.baseBet) || cfg.baseBet <= 0) throw new Error('Basiseinsatz muss größer 0 sein.');
-  cfg.limits.min = Number(cfg.limits.min);
-  cfg.limits.max = Number(cfg.limits.max);
-  if (!(cfg.limits.min > 0)) throw new Error('Tischminimum muss größer 0 sein.');
-  if (!(cfg.limits.max >= cfg.limits.min)) throw new Error('Tischmaximum muss mindestens so groß wie das Minimum sein.');
+  cfg.limits = normalizeLimits(cfg.limits);
   cfg.runs = Number(cfg.runs);
   if (!Number.isInteger(cfg.runs) || cfg.runs < 1 || cfg.runs > MAX_RUNS) {
     throw new Error(`Anzahl Läufe muss eine ganze Zahl zwischen 1 und ${MAX_RUNS.toLocaleString('de-DE')} sein.`);
@@ -96,6 +94,37 @@ export function checkEnd(end, { bankroll, available, startBankroll, spin, minBet
   if (end.spins !== null && spin >= end.spins) return 'spins';
   if (spin >= end.safety) return 'safety';
   return null;
+}
+
+function freezeLimits(limits) {
+  const types = {};
+  for (const [key, value] of Object.entries(limits.types)) types[key] = Object.freeze({ ...value });
+  return Object.freeze({ min: limits.min, max: limits.max, types: Object.freeze(types), total: Object.freeze({ ...limits.total }) });
+}
+
+/**
+ * ctx.limitFor(type): Grenzen einer Einzelwette dieser Art, z. B. ctx.limitFor('rot') → { min: 5, max: 3000 }.
+ * Feldtyp-Limit (sonst Standard); das Maximum ist zusätzlich durch den höchsten Gesamteinsatz je Spin begrenzt.
+ * Nimmt den Namen der Wettart oder eine Wette { type, … }.
+ */
+function createLimitFor(game, limits) {
+  const payoutByType = new Map();
+  for (const t of game.bets) {
+    payoutByType.set(t.type, t.payout);
+    for (const alias of t.aliases ?? []) payoutByType.set(alias, t.payout);
+  }
+  const cache = new Map();
+  return function limitFor(typeOrBet) {
+    const name = String(typeof typeOrBet === 'object' && typeOrBet !== null ? typeOrBet.type : typeOrBet).trim().toLowerCase();
+    let range = cache.get(name);
+    if (!range) {
+      const payout = payoutByType.get(name);
+      if (payout === undefined) throw new Error(`limitFor: unbekannte Wettart "${name}".`);
+      range = Object.freeze(betRange(limits, payout));
+      cache.set(name, range);
+    }
+    return range;
+  };
 }
 
 function compactBet(outcome) {
@@ -144,6 +173,8 @@ export function runOne({
   });
   const s = typeof strategy === 'function' ? strategy() : strategy;
   const params = Object.freeze({ ...(s.params ?? {}), ...cfg.params, baseBet: cfg.baseBet });
+  const limits = freezeLimits(session.limits);
+  const limitFor = createLimitFor(game, session.limits);
   const ctx = {
     bankroll: session.bankroll,
     available: session.available(),
@@ -152,7 +183,8 @@ export function runOne({
     run,
     seed,
     history: [],
-    limits: Object.freeze({ ...cfg.limits }),
+    limits,
+    limitFor,
     variant: cfg.variant,
     rule: cfg.rule,
     baseBet: cfg.baseBet,
@@ -186,7 +218,7 @@ export function runOne({
         available: ctx.available,
         startBankroll: segmentStartBankroll,
         spin: session.spin - segmentStartSpin,
-        minBet: cfg.limits.min,
+        minBet: session.minStake,
         locked,
       });
       if (endReason !== null) {
@@ -210,7 +242,13 @@ export function runOne({
         );
       }
       method = 'engine';
-      const rec = session.play(bets);
+      const checked = session.checkBets(bets);
+      // Die Strategie will setzen, aber das Geld reicht für keine ihrer Wetten bis zum Minimum: pleite.
+      if (end.bust && !locked && session.cannotAfford(checked)) {
+        endReason = 'bust';
+        break;
+      }
+      const rec = session.playChecked(checked);
 
       const entry = { number: rec.number, color: rec.color, forced: rec.forced };
       ctx.history.push(entry);

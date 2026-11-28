@@ -179,7 +179,7 @@ test('strategie: Kontext enthält alle dokumentierten Felder', () => {
   };
   const r = runSimulation({ runs: 1, seed: 1, baseBet: 7, end: { spins: 3 } }, strategy);
   assert.equal(r.runs.spins[0], 3);
-  for (const key of ['bankroll', 'startBankroll', 'spin', 'history', 'limits', 'variant', 'lastBets', 'state']) {
+  for (const key of ['bankroll', 'startBankroll', 'spin', 'history', 'limits', 'limitFor', 'variant', 'lastBets', 'state']) {
     assert.ok(seen[0].keys.includes(key), `ctx.${key}`);
   }
   assert.deepEqual(seen.map((s) => s.spin), [1, 2, 3]);

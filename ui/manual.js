@@ -15,6 +15,8 @@ import * as sound from './sound.js';
 import * as appSettings from './settings-store.js';
 import { createPresetControl } from './table-presets.js';
 import { createSpinPager } from './spin-table.js';
+import { createLimitsEditor } from './limits-editor.js';
+import { describeLimits, hasExtraLimits } from '../engine/limits.js';
 import { chipForAmount, isLightColor } from './chips.js';
 import * as chipStore from './chip-store.js';
 import { createChipPicker } from './chip-picker.js';
@@ -34,6 +36,12 @@ let removeMode = false;
 let chart = null;
 let spinPager = null;
 let shownSpins = -1; // Anzahl Spins, die die Tabelle zuletzt gezeigt hat
+let limitsEditor = null;
+
+/** Tischlimits einer Session aus ihren Einstellungen (ältere Sessions haben nur min und max). */
+function limitsOf(s) {
+  return { min: s.min, max: s.max, types: s.types ?? {}, total: s.total ?? { min: null, max: null } };
+}
 
 function defaultSettings() {
   return { variant: 'european', rule: 'none', startBankroll: 1000, min: 1, max: 1000, seed: randomSeed() };
@@ -63,7 +71,7 @@ function rebuild() {
   const s = state.settings;
   game = createRoulette({ variant: s.variant, rule: s.rule });
   session = createTableSession({
-    game, rng: createRng(s.seed), startBankroll: s.startBankroll, limits: { min: s.min, max: s.max }, forced: createForcedQueue(),
+    game, rng: createRng(s.seed), startBankroll: s.startBankroll, limits: limitsOf(s), forced: createForcedQueue(),
   });
   records = [];
   shownSpins = -1;
@@ -90,16 +98,29 @@ function showError(text) {
   if (text) toast(text, 'error');
 }
 
+/**
+ * Checks bets that are being placed. The minimum total of a spin is checked only when spinning:
+ * while placing, the total may still be below it.
+ */
+function checkPending(bets) {
+  const check = session.checkBets(bets);
+  const waiting = check.rejected.filter((r) => r.code === 'total_min');
+  return {
+    kept: [...check.accepted.map((a) => a.bet), ...waiting.map((r) => r.bet)],
+    rejected: check.rejected.filter((r) => r.code !== 'total_min'),
+  };
+}
+
 /** Replaces the pending bets after checking them against the table. */
 function setPending(next, { remember = true } = {}) {
-  const check = session.checkBets(next);
+  const check = checkPending(next);
   if (check.rejected.length > 0) {
     showError(check.rejected[0].reason);
     return false;
   }
   if (remember) undoStack.push(state.pending.map((b) => ({ ...b, fields: [...b.fields] })));
   if (undoStack.length > 100) undoStack.shift();
-  state.pending = check.accepted.map((a) => a.bet);
+  state.pending = check.kept;
   showError('');
   persist();
   render();
@@ -195,12 +216,12 @@ function spin() {
   if (!$('#m-keep').checked) state.pending = [];
   else {
     // Keep what still fits: drop bets that exceed the new available amount.
-    const keep = session.checkBets(state.pending);
-    state.pending = keep.accepted.map((a) => a.bet);
+    state.pending = checkPending(state.pending).kept;
   }
   undoStack = [];
   const locked = session.available() < session.bankroll;
-  if (session.available() < session.limits.min && !locked) {
+  // Pleite: nicht einmal der kleinste Einsatz des Tisches (Limits je Feldtyp, Mindest-Gesamteinsatz) geht noch.
+  if (session.available() < session.minStake && !locked) {
     state.ended = true;
     state.endReason = 'bust';
   }
@@ -286,7 +307,9 @@ function render() {
   const bankroll = session.bankroll;
   const stake = totalStake(state.pending);
 
-  $('#m-variant-badge').textContent = `${VARIANT_LABELS[s.variant]} · ${RULE_LABELS[s.rule]} · Tisch ${money(s.min)}–${money(s.max)}`;
+  const badge = $('#m-variant-badge');
+  badge.textContent = `${VARIANT_LABELS[s.variant]} · ${RULE_LABELS[s.rule]} · Tisch ${money(s.min)}–${money(s.max)}${hasExtraLimits(limitsOf(s)) ? ' · Limits je Feldtyp' : ''}`;
+  badge.title = `Tischlimits: ${describeLimits(limitsOf(s), { variant: s.variant })}`;
   $('#m-bankroll').textContent = money(bankroll);
   $('#m-stake').textContent = money(stake);
   $('#m-spins').textContent = int(session.spin);
@@ -502,6 +525,15 @@ function readSettings() {
     if (!(settings.min > 0)) errors.push('Tischminimum muss größer 0 sein.');
     if (!(settings.max >= settings.min)) errors.push('Tischmaximum muss mindestens so groß wie das Minimum sein.');
   }
+  if (!errors.length && limitsEditor) {
+    // Limits je Feldtyp und je Spin
+    const { limits, error } = limitsEditor.read();
+    if (error) errors.push(error);
+    else {
+      settings.types = limits.types;
+      settings.total = limits.total;
+    }
+  }
   return { settings, errors };
 }
 
@@ -512,6 +544,7 @@ function writeSettings(s) {
   $('#m-min').value = String(s.min);
   $('#m-max').value = String(s.max);
   $('#m-seed').value = String(s.seed);
+  if (limitsEditor) limitsEditor.setExtras(limitsOf(s));
 }
 
 function startNew(settings, { askFirst = true, newSeed = false } = {}) {
@@ -576,6 +609,8 @@ export function initManual() {
   spinPager = createSpinPager({ describeBet: (b) => game.describeBet(b) }, 0, spinsFor, { title: 'Spins' });
   $('#m-spins-table').append(spinPager.el);
   initChips();
+  limitsEditor = createLimitsEditor({ idPrefix: 'm', minInput: $('#m-min'), maxInput: $('#m-max'), variantSelect: $('#m-variant') });
+  $('#m-limits').append(limitsEditor.el);
   const saved = storage.load(STATE_KEY, null);
   try {
     if (!saved || saved.version !== 1) throw new Error('no state');
@@ -621,6 +656,9 @@ export function initManual() {
       $('#m-start').value = String(p.startBankroll);
       $('#m-min').value = String(p.min);
       $('#m-max').value = String(p.max);
+      // Ältere Presets ohne Limits je Feldtyp lassen diese unverändert.
+      if (p.types || p.total) limitsEditor.setExtras(p);
+      else limitsEditor.refresh();
       $('#m-settings-error').textContent = '';
     },
   }));

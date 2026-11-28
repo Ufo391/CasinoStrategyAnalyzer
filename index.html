@@ -85,6 +85,7 @@
               <label>Tischminimum <input id="sim-min" type="number" min="0.01" step="any" value="1" inputmode="decimal"></label>
               <label>Tischmaximum <input id="sim-max" type="number" min="0.01" step="any" value="1000" inputmode="decimal"></label>
             </div>
+            <div id="sim-limits"></div>
           </div>
         </details>
         <details class="form-section" data-section="end">
@@ -295,6 +296,7 @@
             <label>Tischminimum <input id="m-min" type="number" min="0.01" step="any" value="1" inputmode="decimal"></label>
             <label>Tischmaximum <input id="m-max" type="number" min="0.01" step="any" value="1000" inputmode="decimal"></label>
           </div>
+          <div id="m-limits"></div>
           <p class="field-error" id="m-settings-error"></p>
           <div class="actions">
             <button type="button" class="btn primary" id="m-new">Neue Session starten</button>
@@ -525,6 +527,8 @@
       <h3>Simulator</h3>
       <p>Eine Strategie spielt automatisch viele Läufe im Schnelldurchlauf. Jeder Lauf beginnt mit dem Startkapital und endet bei der ersten erfüllten Ende-Bedingung. Die Auswertung zeigt Endkontostände, Pleite-Quote, Drawdown und die Verteilung der Endkontostände: Jeder Balken zählt, wie viele Läufe mit diesem Kontostand (bzw. in diesem Bereich) endeten. Orange liegt unter dem Startkapital, blau darüber. Gibt es nur wenige verschiedene Endstände, etwa nur 0 oder das Zielkapital, steht für jeden Wert ein eigener Balken. Der Seed macht jede Session reproduzierbar: gleicher Seed, gleiche Einstellungen und gleiche Strategie ergeben exakt dasselbe Ergebnis.</p>
       <p>Das „i“ neben einem Strategie-Parameter klappt eine Erklärung auf; lange Beschreibungen öffnet „mehr“. Unter „Spiel und Tisch“ lassen sich Variante, Sonderregel, Startkapital, Basiseinsatz und Tischlimit als Preset unter einem Namen speichern und mit einem Griff wieder laden. Die Presets gelten auch in Play.</p>
+      <h3>Tischlimits</h3>
+      <p>Unter Tischminimum und -maximum (Simulator und Play) klappt „Limits je Feldtyp und je Spin“ auf. Wie an echten Tischen hat jeder Feldtyp, nach Auszahlung von 35:1 (Plein) bis 1:1 (einfache Chancen), ein eigenes Minimum und Maximum; ein leeres Feld übernimmt Tischminimum bzw. -maximum. Dazu kommen Mindest- und Höchst-Gesamteinsatz je Spin, also die Summe aller Wetten. Die Tischlimits haben eigene Presets mit drei Vorlagen (Online-Tisch 0,10 €, Spielbank 2 €, Las-Vegas-Tisch 10 €), die sich laden, anpassen und unter eigenem Namen speichern lassen. Die mitgelieferten Strategien halten sich daran: Liegt der Basiseinsatz unter dem Minimum der Wettart, setzen sie das Minimum, und über dem Maximum der Wettart beginnt die Progression neu. Pleite ist, wer den kleinsten Einsatz des Tisches nicht mehr bezahlen kann oder in der Simulation keine Wette der Strategie mehr bezahlen kann.</p>
       <h3>Fortschritt im Menü</h3>
       <p>Während eine Simulation oder Optimierung läuft, füllt sich die Beschriftung „Simulator“ bzw. „Optimizer“ oben von links nach rechts mit Gold: halb gold heißt halb fertig. So ist der Stand auch beim Spielen in Play zu sehen. Am Ende leuchtet das Wort kurz ganz gold. Start, Abbruch und Abschluss haben je einen eigenen Ton (abschaltbar in den Einstellungen).</p>
       <h3>Aufbau</h3>

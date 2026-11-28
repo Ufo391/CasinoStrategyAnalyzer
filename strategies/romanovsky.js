@@ -18,6 +18,23 @@ function corners(d) {
   return [[a, a + 1, a + 3, a + 4], [a + 6, a + 7, a + 9, a + 10]];
 }
 
+/**
+ * Festes Muster [{ type, units }] innerhalb der Tischlimits: Einheit = Basiseinsatz, angehoben, bis jede Wette
+ * das Minimum ihres Feldtyps und das Muster den Mindest-Gesamteinsatz erreicht. Skalierung = höchstens `wanted`,
+ * so dass jede Wette unter dem Maximum ihres Feldtyps, die Summe unter dem Gesamtmaximum und im Guthaben bleibt.
+ */
+function fitPattern(ctx, pattern, wanted) {
+  const totalUnits = pattern.reduce((sum, p) => sum + p.units, 0);
+  let need = (ctx.limits.total.min ?? 0) / totalUnits;
+  for (const p of pattern) need = Math.max(need, ctx.limitFor(p.type).min / p.units);
+  const unit = ctx.params.baseBet >= need ? ctx.params.baseBet : Math.ceil(need * 100 - 1e-9) / 100;
+  let scale = wanted;
+  for (const p of pattern) scale = Math.min(scale, ctx.limitFor(p.type).max / (p.units * unit));
+  if (ctx.limits.total.max !== null) scale = Math.min(scale, ctx.limits.total.max / (totalUnits * unit));
+  scale = Math.min(scale, ctx.available / (totalUnits * unit));
+  return { unit, scale };
+}
+
 export default {
   name: 'Romanovsky',
   description: 'Zwei Dutzende (je 3 Einheiten) und zwei Corner im dritten (je 1): 32 von 37 Zahlen, Treffer +1, sonst −8 Einheiten.',
@@ -39,17 +56,20 @@ export default {
     const pair = String(ctx.params.dozens).split('+').map(Number).filter((d) => d >= 1 && d <= 3);
     const [d1, d2] = pair.length === 2 && pair[0] !== pair[1] ? pair : [1, 2];
     const third = [1, 2, 3].find((d) => d !== d1 && d !== d2);
-    const unit = ctx.params.baseBet;
-    const scale = Math.min(1, ctx.limits.max / (3 * unit), ctx.available / (8 * unit));
-    const amount = (units) => Math.floor(units * unit * scale * 100) / 100;
     const [c1, c2] = corners(third);
-    const bets = [
-      { type: 'dutzend', fields: [d1], amount: amount(3) },
-      { type: 'dutzend', fields: [d2], amount: amount(3) },
-      { type: 'corner', fields: c1, amount: amount(1) },
-      { type: 'corner', fields: c2, amount: amount(1) },
-    ].filter((b) => b.amount >= ctx.limits.min);
-    if (bets.length > 0) return bets;
-    return [{ type: 'dutzend', fields: [d1], amount: Math.min(ctx.available, ctx.limits.max) }];
+    const pattern = [
+      { type: 'dutzend', fields: [d1], units: 3 },
+      { type: 'dutzend', fields: [d2], units: 3 },
+      { type: 'corner', fields: c1, units: 1 },
+      { type: 'corner', fields: c2, units: 1 },
+    ];
+    const { unit, scale } = fitPattern(ctx, pattern, 1);
+    const amount = (units) => Math.floor(units * unit * scale * 100) / 100;
+    const bets = pattern.map((p) => ({ type: p.type, fields: [...p.fields], amount: amount(p.units) }))
+      .filter((b) => b.amount >= ctx.limitFor(b.type).min);
+    const sum = bets.reduce((acc, b) => acc + b.amount, 0);
+    if (bets.length > 0 && sum >= (ctx.limits.total.min ?? 0) - 1e-9) return bets;
+    // Muster passt nicht mehr ins Guthaben: Rest auf das erste Dutzend.
+    return [{ type: 'dutzend', fields: [d1], amount: Math.min(ctx.available, ctx.limitFor('dutzend').max) }];
   },
 };

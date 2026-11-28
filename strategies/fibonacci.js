@@ -1,5 +1,14 @@
 // Fibonacci: Einsatz folgt der Reihe 1, 1, 2, 3, 5, 8, ... (mal Basiseinsatz).
 // Nach Verlust einen Schritt vor, nach Gewinn zwei Schritte zurück.
+
+/**
+ * Einheit: der Basiseinsatz, mindestens das Minimum der Wettart am Tisch (Tischlimit je Feldtyp;
+ * liegt die Wette allein auf dem Tisch, auch der Mindest-Gesamteinsatz je Spin).
+ */
+function unitOf(ctx) {
+  return Math.max(ctx.params.baseBet, ctx.limitFor(ctx.params.betType).min, ctx.limits.total.min ?? 0);
+}
+
 export default {
   name: 'Fibonacci',
   description: 'Einsatz nach Fibonacci-Folge: nach Verlust einen Schritt vor, nach Gewinn zwei zurück.',
@@ -19,10 +28,10 @@ export default {
   nextBets(ctx) {
     const seq = ctx.state.sequence;
     while (seq.length <= ctx.state.step) seq.push(seq[seq.length - 1] + seq[seq.length - 2]);
-    let amount = seq[ctx.state.step] * ctx.params.baseBet;
-    if (amount > ctx.limits.max) {
+    let amount = seq[ctx.state.step] * unitOf(ctx);
+    if (amount > ctx.limitFor(ctx.params.betType).max) {
       ctx.state.step = 0;
-      amount = ctx.params.baseBet;
+      amount = unitOf(ctx);
     }
     return [{ type: ctx.params.betType, amount: Math.min(amount, ctx.available) }];
   },

@@ -44,7 +44,7 @@ test('optimierung: Kandidat auf die Konfiguration anwenden und prüfen', () => {
   const base = normalizeConfig({ startBankroll: 1000, baseBet: 10, limits: { min: 1, max: 1000 }, params: { betType: 'rot' } });
   const c = applyCandidate(base, { 'param.betType': 'schwarz', 'limits.min': 5, 'limits.max': 500, baseBet: 20, variant: 'american', rule: 'la_partage', startBankroll: 2000 });
   assert.equal(c.params.betType, 'schwarz');
-  assert.deepEqual(c.limits, { min: 5, max: 500 });
+  assert.deepEqual([c.limits.min, c.limits.max], [5, 500]);
   assert.equal(c.baseBet, 20);
   assert.equal(c.variant, 'american');
   assert.equal(c.rule, 'la_partage');

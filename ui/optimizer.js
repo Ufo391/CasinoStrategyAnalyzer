@@ -1,5 +1,7 @@
 // Optimizer tab: varies strategy and table parameters, ranks the tries by a goal with conditions,
 // confirms the best and worst with a new seed and more runs (see docs/OPTIMIERUNG.md).
+import { hasExtraLimits } from '../engine/limits.js';
+import { extrasText } from './limits-editor.js';
 import { $, h, money, int, pct, duration, download, numberValue, toast } from './dom.js';
 import * as store from './strategies.js';
 import * as storage from './storage.js';
@@ -162,7 +164,7 @@ function refreshBase() {
   const info = $('#opt-base-info');
   info.replaceChildren(...[
     'Fixe Werte, Lauf-Ende und Seed kommen aus dem Simulationsformular: ',
-    h('strong', {}, `${VARIANT_LABELS[c.variant]}, ${RULE_LABELS[c.rule]} · Start ${money(c.startBankroll)} · Basis ${money(c.baseBet)} · Tisch ${money(c.limits.min)}–${money(c.limits.max)} · ${end.join(', ') || 'kein Lauf-Ende'} · Seed ${c.seed}`),
+    h('strong', {}, `${VARIANT_LABELS[c.variant]}, ${RULE_LABELS[c.rule]} · Start ${money(c.startBankroll)} · Basis ${money(c.baseBet)} · Tisch ${money(c.limits.min)}–${money(c.limits.max)}${hasExtraLimits(c.limits) ? ` (${extrasText(c.limits, c.variant)})` : ''} · ${end.join(', ') || 'kein Lauf-Ende'} · Seed ${c.seed}`),
     baseSetup.errors.length ? h('span', { class: 'field-error' }, ` – Fehler im Simulationsformular: ${baseSetup.errors.join(' ')}`) : null,
     !c.end.spins && !c.end.target ? h('span', { class: 'hint' }, ` Ohne feste Spinzahl oder Zielkapital kann ein Versuch lange dauern; je Lauf sind höchstens ${int(Math.min(c.end.safety, SAFETY_CAP))} Spins erlaubt.`) : null,
   ].filter(Boolean));

@@ -7,7 +7,7 @@ import { initSettings } from './settings.js';
 import { initOptimizer } from './optimizer.js';
 import { toast } from './dom.js';
 
-export const APP_VERSION = '0.5.0';
+export const APP_VERSION = '0.6.0';
 const TABS = ['simulation', 'optimierung', 'manuell', 'strategien', 'einstellungen', 'hilfe'];
 
 function currentTab() {

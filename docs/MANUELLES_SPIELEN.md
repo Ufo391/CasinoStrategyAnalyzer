@@ -6,6 +6,8 @@ Zwei Funktionen für die Entwicklung: selbst spielen, um Strategien zu erarbeite
 Bereich **Play** im Menü (Adresse `#manuell`), ganz links. Oben stehen die Tischeinstellungen, darunter die Karte „Let's Play“ mit dem Tisch.
 
 - Der Nutzer wählt Variante (0 oder 0/00), Sonderregel, Startkapital, Tischlimit und optional einen Seed (Karte „Tischeinstellungen“). Eine neue Session übernimmt die Werte. Gespeicherte Presets aus „Spiel und Tisch“ lassen sich dort laden und neue anlegen (gemeinsam mit dem Simulator, siehe [SIMULATION.md](SIMULATION.md#aufbau-der-oberfläche)); der Basiseinsatz eines Presets wird in Play nicht gebraucht.
+- **Tischlimits je Feldtyp und je Spin:** derselbe Bereich wie im Simulator, mit denselben Vorlagen und eigenen Limit-Presets (siehe [SPIELE.md](SPIELE.md#tischlimits) und [SIMULATION.md](SIMULATION.md#aufbau-der-oberfläche)). Sie gelten ab „Neue Session starten“. Die Kopfzeile des Tisches nennt „Limits je Feldtyp“, beim Überfahren alle Werte.
+- Beim Setzen wird jede Wette sofort gegen Minimum und Maximum ihres Feldtyps und gegen den höchsten Gesamteinsatz geprüft; die Meldung nennt das Limit, z. B. „Einsatz 5 liegt unter dem Tischminimum 10 für Rot (1:1).“ Der Mindest-Gesamteinsatz wird erst beim Drehen geprüft, weil der Einsatz beim Setzen wächst: Liegt zu wenig auf dem Tisch, dreht das Rad nicht und eine Meldung erscheint.
 - Wetten werden über eine Tischansicht gesetzt, mit allen Wettarten aus [SPIELE.md](SPIELE.md). Der Tisch steht hochkant, damit er auch auf dem Handy passt.
 - Mehrere Wetten pro Spin sind möglich. Wiederholtes Tippen auf dieselbe Stelle erhöht den Einsatz.
 - Nach dem Drehen werden Auszahlungen und Kontostand angezeigt.
@@ -13,7 +15,7 @@ Bereich **Play** im Menü (Adresse `#manuell`), ganz links. Oben stehen die Tisc
 - **Spins:** Unter dem Chart stehen alle Spins der Session in derselben Tabelle wie im Einzellauf des Simulators: Spin, Zahl, Gewinn, Kontostand, Wette, seitenweise (50 bis 1.000 je Seite) mit Sprung zu einem Spin. Nach jedem Spin springt sie auf die letzte Seite und hebt den neuesten Spin hervor.
 - Läuft im Hintergrund eine Simulation oder Optimierung, zeigt die goldene Füllung der Beschriftung „Simulator“ bzw. „Optimizer“ oben den Fortschritt, ohne Play zu verlassen.
 - Soundeffekte: ein kurzes Klacken beim Setzen eines Jetons, ein weiches Wusch beim Entfernen (auch Mülleimer, Rückgängig, × in der Liste). Nach jedem Spin aufsteigend bei Gewinn (Summe des Spins im Plus), absteigend bei Verlust, still bei ±0. Lautstärke, An/Aus und Musik stehen nur in den Einstellungen (siehe [EINSTELLUNGEN.md](EINSTELLUNGEN.md)).
-- Der Nutzer kann die Session jederzeit beenden. Fällt das verfügbare Guthaben unter das Tischminimum, endet die Session automatisch (Pleite).
+- Der Nutzer kann die Session jederzeit beenden. Fällt das verfügbare Guthaben unter den kleinsten Einsatz des Tisches (kleinstes Minimum aller Feldtypen, mindestens der Mindest-Gesamteinsatz), endet die Session automatisch (Pleite).
 - Die Session bleibt beim Neuladen der Seite erhalten.
 
 ### Bedienung des Tisches

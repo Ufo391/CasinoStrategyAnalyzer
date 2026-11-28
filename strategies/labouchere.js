@@ -15,6 +15,14 @@ function parseList(text) {
   return list.length ? list : [1];
 }
 
+/**
+ * Einheit: der Basiseinsatz, mindestens das Minimum der Wettart am Tisch (Tischlimit je Feldtyp;
+ * liegt die Wette allein auf dem Tisch, auch der Mindest-Gesamteinsatz je Spin).
+ */
+function unitOf(ctx) {
+  return Math.max(ctx.params.baseBet, ctx.limitFor(ctx.params.betType).min, ctx.limits.total.min ?? 0);
+}
+
 export default {
   name: 'Labouchère',
   description: 'Streichsystem: Einsatz = erste + letzte Zahl der Liste; Gewinn streicht beide, Verlust hängt den Einsatz an.',
@@ -43,13 +51,13 @@ export default {
   nextBets(ctx) {
     const list = ctx.state.list;
     let units = list.length === 1 ? list[0] : list[0] + list[list.length - 1];
-    if (units * ctx.params.baseBet > ctx.limits.max) {
+    if (units * unitOf(ctx) > ctx.limitFor(ctx.params.betType).max) {
       ctx.state.list = ctx.state.start.slice();
       const fresh = ctx.state.list;
       units = fresh.length === 1 ? fresh[0] : fresh[0] + fresh[fresh.length - 1];
     }
     ctx.state.units = units;
-    return [{ type: ctx.params.betType, amount: Math.min(units * ctx.params.baseBet, ctx.available) }];
+    return [{ type: ctx.params.betType, amount: Math.min(units * unitOf(ctx), ctx.available) }];
   },
 
   onResult(ctx, result) {

@@ -845,3 +845,33 @@ table.data tr.hit td { background: color-mix(in srgb, var(--focus) 18%, transpar
 .strategy-toggles li button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .strategy-toggles li.inactive button > span, .strategy-toggles li.inactive button > small { opacity: 0.5; }
 #st-active-count { font-weight: 600; }
+
+/* Tischlimits je Feldtyp und je Spin (Simulator und Play) */
+.limits-editor { margin-top: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.limits-editor > summary {
+  list-style: none; cursor: pointer; margin: 0; padding: 9px 34px 9px 12px; position: relative;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.limits-editor > summary::-webkit-details-marker { display: none; }
+.limits-editor > summary::after {
+  content: ""; position: absolute; right: 14px; top: 14px; width: 7px; height: 7px;
+  border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform 0.15s;
+}
+.limits-editor[open] > summary::after { transform: rotate(-135deg); top: 18px; }
+.limits-title { font-weight: 700; font-size: 0.88rem; }
+.limits-state { color: var(--muted); font-size: 0.78rem; font-weight: 500; overflow-wrap: anywhere; }
+.limits-editor.has-extras .limits-state { color: var(--accent); font-weight: 600; }
+.limits-body { padding: 0 12px 12px; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.limits-body .presets { margin-bottom: 0; }
+.limits-body .hint { margin: 0; }
+.limits-note:empty { display: none; }
+table.data.limits-table th, table.data.limits-table td { padding: 4px 6px; white-space: normal; vertical-align: middle; }
+table.data.limits-table th { position: static; z-index: auto; }
+table.data.limits-table th[scope="row"] { background: none; color: var(--text); font-size: 0.85rem; min-width: 92px; }
+.limits-table th[scope="row"] strong { display: block; font-variant-numeric: tabular-nums; }
+.limits-table th[scope="row"] small { display: block; color: var(--muted); font-weight: 500; font-size: 0.74rem; }
+.limits-table input { padding: 6px 8px; min-width: 72px; }
+table.data.limits-table tbody tr:hover td { background: none; }
+.limits-total label { font-size: 0.82rem; }
+.limits-body .field-error:empty { display: none; }
+.limits-body .actions { margin: 0; }

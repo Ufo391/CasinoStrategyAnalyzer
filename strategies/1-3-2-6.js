@@ -10,6 +10,14 @@
 // als Gewinn noch als Verlust.
 const STEPS = [1, 3, 2, 6];
 
+/**
+ * Einheit: der Basiseinsatz, mindestens das Minimum der Wettart am Tisch (Tischlimit je Feldtyp;
+ * liegt die Wette allein auf dem Tisch, auch der Mindest-Gesamteinsatz je Spin).
+ */
+function unitOf(ctx) {
+  return Math.max(ctx.params.baseBet, ctx.limitFor(ctx.params.betType).min, ctx.limits.total.min ?? 0);
+}
+
 export default {
   name: '1-3-2-6',
   description: 'Nach Gewinnen 1, 3, 2, 6 Einheiten, nach dem vierten Gewinn oder einem Verlust zurück auf 1.',
@@ -29,10 +37,10 @@ export default {
   },
 
   nextBets(ctx) {
-    let amount = STEPS[ctx.state.step] * ctx.params.baseBet;
-    if (amount > ctx.limits.max) {
+    let amount = STEPS[ctx.state.step] * unitOf(ctx);
+    if (amount > ctx.limitFor(ctx.params.betType).max) {
       ctx.state.step = 0;
-      amount = ctx.params.baseBet;
+      amount = unitOf(ctx);
     }
     return [{ type: ctx.params.betType, amount: Math.min(amount, ctx.available) }];
   },

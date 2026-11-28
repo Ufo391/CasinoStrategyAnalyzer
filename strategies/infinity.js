@@ -23,11 +23,14 @@
 // Modus, Stufenschritt, Rest setzen und Tischmaximum wie bei Trinity:
 // - Der Modus wird zu Beginn jedes Zyklus festgelegt (cautiousBelowPercent, tierStep, siehe Trinity).
 // - Reicht das Guthaben nicht, wird der Rest gesetzt.
-// - Das Tischmaximum gilt je Einzelwette: große Einsätze werden auf kleinere Wetten verteilt
-//   (bis hin zu m Pleins). Passt selbst das nicht, endet der Zyklus und es geht mit B weiter.
+// - Tischlimits gelten je Einzelwette und je Feldtyp (einfache Chance 1:1 … Plein 35:1 können verschiedene
+//   Grenzen haben), dazu Mindest- und Höchst-Gesamteinsatz je Spin für die ganze Runde. Große Einsätze
+//   werden auf kleinere Wetten verteilt (bis hin zu m Pleins). Passt selbst das nicht, endet der Zyklus
+//   und es geht mit B weiter.
 //
-// Tischminimum: gilt je Einzelwette. Der Basiseinsatz wird mindestens auf den kleinsten Rundeneinsatz
-// angehoben, der sich setzen lässt (mit ganzer Wette das Minimum, bei 3:1 drei Streets, also 3 × Minimum).
+// Tischminimum: Der Basiseinsatz wird mindestens auf den kleinsten Rundeneinsatz angehoben, der sich
+// setzen lässt (mit ganzer Wette deren Minimum, bei 3:1 drei Streets, also 3 × Street-Minimum; mit Limits
+// je Feldtyp auch eine feinere Aufteilung, wenn sie günstiger ist).
 // Lässt sich selbst der Basiseinsatz nicht setzen (z. B. Plein über dem Tischmaximum), bricht die
 // Strategie mit einer Meldung ab, statt still auszusetzen.
 //
@@ -48,6 +51,24 @@ const FIELDS = { '1:1': 18, '2:1': 12, '3:1': 9, '5:1': 6, '8:1': 4, '11:1': 3, 
 const WHOLE = { 18: ['einfach'], 12: ['dutzend', 'kolonne'], 9: [], 6: ['sixline'], 4: ['corner'], 3: ['street'], 2: ['split'], 1: ['plein'] };
 const EVEN_CHANCES = ['rot', 'schwarz', 'gerade', 'ungerade', 'manque', 'passe'];
 const INSIDE_SIZES = [1, 2, 3, 4, 6];
+/** Wettart je Anzahl Zahlen, für das Tischlimit des Feldtyps (alle einfachen Chancen zahlen 1:1). */
+const SIZE_TYPE = { 1: 'plein', 2: 'split', 3: 'street', 4: 'corner', 6: 'sixline', 12: 'dutzend', 18: 'rot' };
+
+/** Grenzen einer Wette über c Zahlen in Cent. */
+function rangeCents(ctx, c) {
+  const lim = ctx.limitFor(SIZE_TYPE[c]);
+  return { min: Math.round(lim.min * 100), max: Math.round(lim.max * 100) };
+}
+
+/** Grenzen des Gesamteinsatzes je Spin in Cent (null = keine). */
+function totalCents(ctx) {
+  const t = ctx.limits.total;
+  return { min: t.min === null ? null : Math.round(t.min * 100), max: t.max === null ? null : Math.round(t.max * 100) };
+}
+
+function gcd(a, b) {
+  return b === 0 ? a : gcd(b, a % b);
+}
 
 /** Zufallsgenerator (Mulberry32) aus dem Seed des Laufs. Math.random ist in Strategien gesperrt. */
 function createRandom(seed) {
@@ -93,15 +114,20 @@ function setup(params) {
 
 /**
  * Teilwettgrößen (Zahlen je Wette), mit denen sich der Rundeneinsatz exakt auf m Zahlen aufteilen
- * lässt: Betrag = Einsatz × Zahlen / m, in Cent ganzzahlig und innerhalb des Tischlimits.
+ * lässt: Betrag = Einsatz × Zahlen / m, in Cent ganzzahlig und im Tischlimit des Feldtyps.
+ * Der ganze Rundeneinsatz muss außerdem im Gesamtlimit je Spin liegen.
  */
-function usableSizes(stakeCents, minCents, maxCents, m) {
+function usableSizes(stakeCents, ctx, m) {
+  const total = totalCents(ctx);
+  if (total.max !== null && stakeCents > total.max) return [];
+  if (total.min !== null && stakeCents < total.min) return [];
   const sizes = INSIDE_SIZES.filter((c) => c < m);
   if (WHOLE[m].length > 0) sizes.push(m);
   return sizes.filter((c) => {
     if ((stakeCents * c) % m !== 0) return false;
     const amount = (stakeCents * c) / m;
-    return amount >= minCents && amount <= maxCents;
+    const { min, max } = rangeCents(ctx, c);
+    return amount >= min && amount <= max;
   });
 }
 
@@ -138,9 +164,7 @@ function wholeBet(random, choice, stakeCents, m) {
 
 /** Wählt zufällig eine Platzierung für den Rundeneinsatz oder null, wenn keine ins Tischlimit passt. */
 function placeBets(random, stakeCents, ctx, m) {
-  const minCents = Math.round(ctx.limits.min * 100);
-  const maxCents = Math.round(ctx.limits.max * 100);
-  const sizes = usableSizes(stakeCents, minCents, maxCents, m);
+  const sizes = usableSizes(stakeCents, ctx, m);
   const spreadSizes = sizes.filter((c) => c < m);
   let options = [];
   if (sizes.includes(m) && WHOLE[m].length > 0) options.push(...WHOLE[m]);
@@ -179,12 +203,32 @@ function roundForPlacement(stakeCents, m) {
 }
 
 /**
- * Kleinster Rundeneinsatz, der sich auf m Zahlen setzen lässt: Das Tischminimum gilt je Einzelwette.
- * Mit ganzer Wette reicht das Minimum; 3:1 braucht 3 Streets mit je mindestens dem Minimum.
+ * Kleinster Rundeneinsatz (Cent), der sich auf m Zahlen setzen lässt: je Wettgröße das Minimum ihres
+ * Feldtyps (mit ganzer Wette deren Minimum, 3:1 braucht 3 Streets), mindestens der Mindest-Gesamteinsatz.
+ * Infinity, wenn nichts ins Tischlimit passt.
  */
-function minimumRoundCents(m, minCents) {
-  if (WHOLE[m].length > 0) return minCents;
-  return minCents * (m / splitSize(m));
+function minimumRoundCents(ctx, m) {
+  const total = totalCents(ctx);
+  const sizes = INSIDE_SIZES.filter((c) => c < m && m % c === 0);
+  if (WHOLE[m].length > 0) sizes.push(m);
+  let best = Infinity;
+  for (const c of sizes) {
+    const { min, max } = rangeCents(ctx, c);
+    const step = m / gcd(c, m); // Einsatz × c / m muss in Cent aufgehen
+    let stake = Math.max(Math.ceil((min * m) / c), total.min ?? 0);
+    stake = Math.ceil(stake / step) * step;
+    if ((stake * c) / m > max || (total.max !== null && stake > total.max)) continue;
+    best = Math.min(best, stake);
+  }
+  return best;
+}
+
+/** Kleinster Betrag für eine einzelne Wette, die zum Feld passt (günstigster Feldtyp, allein auf dem Tisch). */
+function cheapestBetCents(ctx, m) {
+  const sizes = INSIDE_SIZES.filter((c) => c <= m);
+  if (WHOLE[m].length > 0) sizes.push(m);
+  const totalMin = totalCents(ctx).min ?? 0;
+  return Math.min(...sizes.map((c) => Math.max(rangeCents(ctx, c).min, totalMin)));
 }
 
 /**
@@ -267,11 +311,23 @@ export default {
   nextBets(ctx) {
     const st = ctx.state;
     const { m, k, g } = st.setup;
-    const minCents = Math.round(ctx.limits.min * 100);
-    // Basiseinsatz mindestens so hoch, dass jede Teilwette das Tischminimum erreicht (3:1: 3 × Minimum).
-    const baseCents = Math.max(Math.round(ctx.params.baseBet * 100), minimumRoundCents(m, minCents));
+    const roundCents = minimumRoundCents(ctx, m);
+    if (roundCents === Infinity) {
+      throw new Error(`Infinity: Mit diesen Tischlimits lässt sich ${ctx.params.field} nicht setzen (Minimum und Maximum je Feldtyp `
+        + 'und Gesamtlimit je Spin passen nicht zusammen). Tischlimits anpassen.');
+    }
+    // Basiseinsatz mindestens so hoch, dass jede Teilwette das Minimum ihres Feldtyps erreicht (3:1: 3 Streets).
+    const baseCents = Math.max(Math.round(ctx.params.baseBet * 100), roundCents);
     const availableCents = Math.floor(ctx.available * 100 + 1e-6);
-    if (availableCents < minCents) return [];
+    const minCents = cheapestBetCents(ctx, m);
+    // Rest auf eine einzelne Wette des Feldes (ganze Wette, bei 3:1 eine Street). Liegt er unter deren
+    // Minimum, lehnt die Engine ab und wertet den Lauf als pleite, statt endlos auszusetzen.
+    const restBet = () => {
+      const c = WHOLE[m].length > 0 ? m : splitSize(m);
+      const bet = WHOLE[m].length > 0 ? wholeBet(st.random, WHOLE[m][0], 0, m)[0] : { ...INSIDE_BETS[c][0] };
+      return [{ ...bet, amount: Math.max(1, Math.min(availableCents, rangeCents(ctx, c).max)) / 100 }];
+    };
+    if (availableCents < minCents) return restBet();
 
     // Hat die Engine Wetten abgelehnt, beginnt sicherheitshalber ein neuer Zyklus.
     if (ctx.rejected.length > 0) st.step = 0;
@@ -293,19 +349,28 @@ export default {
         const unit = WHOLE[m].length > 0 ? m : m / splitSize(m);
         const even = Math.floor(availableCents / unit) * unit;
         if (even >= minCents) bets = placeBets(st.random, even, ctx, m);
+        // Mit Limits je Feldtyp kann das zu weit abrunden: größten setzbaren Betrag knapp unter dem Rest suchen.
+        // (Nur dann; mit Standard-Limits bleibt alles wie bisher.)
+        const typed = Object.keys(ctx.limits.types).length > 0 || ctx.limits.total.min !== null || ctx.limits.total.max !== null;
+        for (let s = availableCents; typed && !bets && s >= Math.max(roundCents, availableCents - m); s--) {
+          if (usableSizes(s, ctx, m).length > 0) bets = placeBets(st.random, s, ctx, m);
+        }
         // 3:1 und der Rest reicht nicht mehr für drei Streets über dem Minimum: Rest auf eine Street,
         // sonst würde der Lauf mit Restgeld endlos aussetzen.
         if (!bets && WHOLE[m].length === 0) {
           const street = pick(st.random, INSIDE_BETS[3]);
-          bets = [{ type: street.type, fields: [...street.fields], amount: Math.min(availableCents, Math.round(ctx.limits.max * 100)) / 100 }];
+          bets = [{ type: street.type, fields: [...street.fields], amount: Math.min(availableCents, rangeCents(ctx, 3).max) / 100 }];
         }
+        // Nur wenn das Geld knapp ist; über dem Maximum endet der Zyklus wie bisher (siehe unten).
+        if (!bets && availableCents < baseCents) return restBet();
       }
       if (bets) return bets;
 
       if (attempt === 1 && !rest) {
         // Selbst der Basiseinsatz passt nicht ins Tischlimit: lieber deutlich melden als still aussetzen.
+        const whole = rangeCents(ctx, WHOLE[m].length > 0 ? m : splitSize(m));
         throw new Error(`Infinity: Der Einsatz ${(stakeCents / 100).toLocaleString('de-DE')} lässt sich auf ${ctx.params.field} `
-          + `mit Tischlimit ${ctx.limits.min.toLocaleString('de-DE')}–${ctx.limits.max.toLocaleString('de-DE')} nicht platzieren. `
+          + `mit Tischlimit ${(whole.min / 100).toLocaleString('de-DE')}–${(whole.max / 100).toLocaleString('de-DE')} je Wette nicht platzieren. `
           + 'Basiseinsatz oder Tischlimit anpassen.');
       }
       // Tischmaximum erreicht, auch fein verteilt: Zyklus endet, weiter mit dem Basiseinsatz.

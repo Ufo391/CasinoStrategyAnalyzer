@@ -4,6 +4,7 @@ import {
 } from '../engine/strategy-loader.js';
 import { runSimulation } from '../engine/simulator.js';
 import { BUILTIN_STRATEGIES } from '../strategies/index.js';
+import { LIMIT_TEMPLATES } from '../engine/limits.js';
 
 async function loadBuiltin(readText, file) {
   return compileStrategy(await readText(`strategies/${file}`));
@@ -312,7 +313,9 @@ function trinityModes(compiled, params, bankrolls, startBankroll = 1000) {
   const s = compiled.factory();
   const ctx = {
     startBankroll, bankroll: startBankroll, available: startBankroll, seed: 1, spin: 1, rejected: [], state: {},
-    limits: { min: 1, max: 1e9 }, params: { baseBet: 10, placement: 'dutzend', ...params },
+    limits: { min: 1, max: 1e9, types: {}, total: { min: null, max: null } },
+    limitFor: () => ({ min: 1, max: 1e9 }), // wie ctx.limitFor der Engine, ohne Limits je Feldtyp
+    params: { baseBet: 10, placement: 'dutzend', ...params },
   };
   s.init(ctx);
   return bankrolls.map((b) => {
@@ -608,4 +611,83 @@ test('infinity: 3:1 mit Basiseinsatz = Tischminimum setzt drei Streets, Rest und
   assert.throws(() => runSimulation({
     runs: 1, startBankroll: 10000, baseBet: 2000, limits: { min: 1, max: 1000 }, end: { spins: 5 }, params: { field: '35:1' },
   }, c.factory), /nicht platzieren/);
+});
+
+// ---------- Tischlimits je Feldtyp ----------
+
+/** Zählt abgelehnte Wetten je Grund, ohne die Strategie zu verändern. */
+function countingRejections(compiled, codes) {
+  return () => {
+    const s = compiled.factory();
+    const original = s.onResult;
+    return {
+      ...s,
+      onResult(ctx, result) {
+        for (const r of result.rejected) codes[r.code] = (codes[r.code] ?? 0) + 1;
+        if (original) original.call(this, ctx, result);
+      },
+    };
+  };
+}
+
+test('strategien: alle halten die Vorlagen für Tischlimits ein (nichts abgelehnt, kein endloses Aussetzen)', async ({ readText }) => {
+  const extra = {
+    'infinity.js': [{ field: '3:1' }, { field: '1:1' }, { field: '35:1' }, { field: '8:1', placement: 'verteilt' }],
+    'trinity.js': [{ placement: 'verteilt' }],
+    'james-bond.js': [{ progression: 'verdoppeln' }],
+  };
+  for (const t of LIMIT_TEMPLATES) {
+    for (const s of BUILTIN_STRATEGIES) {
+      const compiled = await loadBuiltin(readText, s.file);
+      for (const params of [{}, ...(extra[s.file] ?? [])]) {
+        for (const baseBet of [t.limits.min, 5]) {
+          const codes = {};
+          const r = runSimulation({
+            runs: 12, seed: 5, startBankroll: 400, baseBet, limits: t.limits, params, end: { bust: true, spins: 250, safety: 5000 },
+          }, countingRejections(compiled, codes));
+          const where = `${t.name}, ${s.file}, ${JSON.stringify(params)}, Basis ${baseBet}`;
+          assert.deepEqual(codes, {}, `keine abgelehnten Wetten: ${where}`);
+          assert.equal(r.stats.safetyRuns ?? 0, 0, `kein Lauf bis zur Sicherheitsgrenze: ${where}`);
+          assert.ok(Array.from(r.runs.finals).some((x, i) => x !== 400 || r.runs.drawdowns[i] > 0), `es wird gesetzt: ${where}`);
+        }
+      }
+    }
+  }
+});
+
+test('strategien: Martingale hebt auf das 1:1-Minimum an und beginnt über dem 1:1-Maximum neu', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'martingale.js');
+  const limits = { min: 1, max: 1000, types: { 1: { min: 5, max: 40 } } };
+  assert.deepEqual(amounts(c, [B, B, B, B, R], { limits, baseBet: 2 }), [5, 10, 20, 40, 5]);
+});
+
+test('strategien: James Bond hält das Plein-Maximum ein und hebt auf das Plein-Minimum an', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'james-bond.js');
+  const limits = { min: 2, max: 3000, types: { 35: { min: null, max: 5 } } };
+  const r = runSimulation({
+    runs: 1, startBankroll: 10000, baseBet: 1, limits, params: { progression: 'verdoppeln' }, end: { spins: 6 },
+    forced: { values: [1, 1, 1, 1, 1, 1] }, record: { runs: 1, maxSpins: 10 },
+  }, c.factory);
+  const spins = r.logs[0].spins.map((s) => s.bets.map((b) => b.amount));
+  assert.deepEqual(spins[0], [28, 10, 2], 'Einheit 2 (Plein-Minimum)');
+  assert.deepEqual(spins[1], [56, 20, 4], 'verdoppelt');
+  assert.deepEqual(spins[2], [28, 10, 2], 'Plein 8 läge über dem Maximum 5: zurück auf 1');
+});
+
+test('strategien: Trinity setzt bei 0,10-€-Innenwetten und 1-€-Dutzend zwei Sixlines statt eines Dutzends', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'trinity.js');
+  const online = LIMIT_TEMPLATES.find((t) => t.name.startsWith('Online')).limits;
+  const r = runSimulation({
+    runs: 1, startBankroll: 100, baseBet: 0.1, limits: online, end: { spins: 1 }, record: { runs: 1, maxSpins: 10 },
+  }, c.factory);
+  const bets = r.logs[0].spins[0].bets;
+  assert.equal(bets.reduce((a, b) => a + b.amount, 0), 0.2, 'kleinster setzbarer Rundeneinsatz 0,20');
+  assert.ok(bets.every((b) => b.amount >= 0.1 && b.type !== 'dutzend'));
+});
+
+test('strategien: Zwei Dutzende erreichen zusammen den Mindest-Gesamteinsatz', async ({ readText }) => {
+  const c = await loadBuiltin(readText, 'zwei-dutzende.js');
+  const limits = { min: 1, max: 1000, total: { min: 10, max: null } };
+  const r = runSimulation({ runs: 1, startBankroll: 1000, baseBet: 1, limits, end: { spins: 1 }, record: { runs: 1, maxSpins: 10 } }, c.factory);
+  assert.deepEqual(r.logs[0].spins[0].bets.map((b) => b.amount), [5, 5]);
 });

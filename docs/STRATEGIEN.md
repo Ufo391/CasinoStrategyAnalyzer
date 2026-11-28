@@ -44,13 +44,14 @@ Eine Wette ist `{ type, fields, amount }`. `type` ist ein Code aus [SPIELE.md](S
 | `seed` | Seed des Laufs |
 | `history` | letzte Ergebnisse (höchstens 100), älteste zuerst: `{ number, color, forced }` |
 | `lastResult` | letztes Ergebnis `{ number, color, forced }` oder `null` |
-| `limits` | Tischlimit `{ min, max }` pro Wette |
+| `limits` | Tischlimits `{ min, max, types, total }`: `min`/`max` = Standard je Wette, `types` = Limits je Feldtyp nach Auszahlung (z. B. `types[1]` für 1:1, nur gesetzte), `total` = `{ min, max }` für den Gesamteinsatz je Spin (`null` = keine Grenze). Siehe [SPIELE.md](SPIELE.md#tischlimits) |
+| `limitFor(type)` | Grenzen einer Einzelwette dieser Art, z. B. `ctx.limitFor('rot')` → `{ min: 5, max: 3000 }`: Limit ihres Feldtyps, sonst Standard; das Maximum ist schon durch den höchsten Gesamteinsatz begrenzt. Nimmt auch eine Wette `{ type, … }` |
 | `variant` | `european` oder `american` |
 | `rule` | `none`, `la_partage` oder `en_prison` |
 | `baseBet` | Basiseinsatz aus der Konfiguration |
 | `params` | Parameter der Strategie, `params.baseBet` kommt aus dem Feld „Basiseinsatz“ |
 | `lastBets` | Wetten des letzten Spins |
-| `rejected` | abgelehnte Wetten des letzten Spins: `[{ bet, reason }]` |
+| `rejected` | abgelehnte Wetten des letzten Spins: `[{ bet, reason, code }]`, `code` z. B. `below_min`, `above_max`, `total_max`, `total_min`, `funds` |
 | `imprisoned` | gefangene Einsätze bei En Prison |
 | `state` | frei nutzbarer Speicher der Strategie, bleibt über Spins erhalten |
 
@@ -59,8 +60,10 @@ Eine Wette ist `{ type, fields, amount }`. `type` ist ein Code aus [SPIELE.md](S
 
 ## Regeln
 - `nextBets` gibt ein Array zurück. Ein leeres Array bedeutet: diesen Spin aussetzen. Das Rad dreht sich trotzdem, der Spin zählt.
-- Ein Einsatz unter dem Minimum oder über dem Maximum des Tisches wird von der Engine abgelehnt. Ebenso eine Wette, die das verfügbare Guthaben übersteigt (Wetten werden in Reihenfolge geprüft). Die Strategie erhält dann einen Hinweis in `ctx.rejected`. Der Spin findet mit den übrigen Wetten statt.
+- Ein Einsatz unter dem Minimum oder über dem Maximum seines Feldtyps wird von der Engine abgelehnt (`ctx.limitFor(type)` nennt die Grenzen). Ebenso eine Wette, die den höchsten Gesamteinsatz je Spin oder das verfügbare Guthaben übersteigt (Wetten werden in Reihenfolge geprüft). Bleibt die Summe unter dem Mindest-Gesamteinsatz, werden alle Wetten des Spins abgelehnt. Die Strategie erhält dann einen Hinweis in `ctx.rejected`. Der Spin findet mit den übrigen Wetten statt.
+- Für eigene Strategien: `ctx.limitFor(type)` statt `ctx.limits.min/max` verwenden. `ctx.limits.min/max` ist nur der Standard für Wettarten ohne eigene Grenze; an einem Tisch mit Limits je Feldtyp passt er nicht mehr zu jeder Wettart.
 - Die Strategie sollte nie mehr als `ctx.available` setzen. Sonst wird die Wette abgelehnt, und der Lauf kann bis zur Sicherheitsgrenze laufen, ohne dass etwas passiert.
+- Reicht das Geld nicht mehr für das Minimum, sollte die Strategie ihre Wette trotzdem zurückgeben (z. B. `Math.min(einsatz, ctx.available)`), nicht `[]`: Die Engine erkennt daran, dass sie nicht mehr setzen kann, und beendet den Lauf als pleite.
 - Die Strategie darf keinen Zufall verwenden. Zufall kommt nur aus dem Seed. So bleiben Läufe reproduzierbar. `Math.random` wirft deshalb einen Fehler.
 - Die Strategie darf nicht auf Netzwerk, DOM oder Speicher außerhalb von `state` zugreifen.
 - Jeder Lauf beginnt mit einem frischen Strategie-Objekt und leerem `ctx.state`.
@@ -68,6 +71,13 @@ Eine Wette ist `{ type, fields, amount }`. `type` ist ein Code aus [SPIELE.md](S
 
 ## Mitgelieferte Beispiele
 Flat, Martingale, Grand Martingale, D'Alembert, Contra-D'Alembert, Fibonacci, Paroli, 1-3-2-6, Labouchère und Oscar's Grind setzen auf eine einfache Chance (`betType`, Standard `rot`). Alle setzen höchstens das verfügbare Guthaben. „Einheit“ heißt Basiseinsatz.
+
+**Tischlimits je Feldtyp:** Alle mitgelieferten Strategien halten die Limits der Wettart ein, die sie setzen (siehe [SPIELE.md](SPIELE.md#tischlimits)):
+- Liegt der Basiseinsatz unter dem Minimum der Wettart (bei einer einzelnen Wette auch unter dem Mindest-Gesamteinsatz), wird die Einheit auf dieses Minimum angehoben. Beispiel: Martingale mit Basis 2 an einem Tisch mit 10 € Minimum für 1:1 setzt 10, 20, 40 …
+- „Über dem Tischmaximum“ heißt: über dem Maximum der Wettart, das durch den höchsten Gesamteinsatz je Spin begrenzt ist.
+- Feste Muster mit mehreren Wetten (James Bond, Romanovsky, Zwei Dutzende) heben die Einheit an, bis jede Wette ihr Minimum und das Muster den Mindest-Gesamteinsatz erreicht, und verkleinern bzw. setzen die Progression zurück, sobald eine der Wetten über ihr Maximum käme. Bei James Bond begrenzt meist das Plein-Maximum die Verdopplung.
+- Trinity und Infinity prüfen jede Teilwette gegen das Limit ihres Feldtyps und den ganzen Rundeneinsatz gegen das Gesamtlimit. Der Basiseinsatz wird auf den kleinsten Rundeneinsatz angehoben, der sich setzen lässt. Beispiel: Online-Tisch mit 0,10 € innen und 1 € für Dutzende, Trinity mit Basis 0,10: zwei Sixlines zu je 0,10 statt eines Dutzends.
+- Mit nur Tischminimum und -maximum (ohne Limits je Feldtyp) spielen alle Strategien genau wie vor Version 0.6; das wurde beim Umbau Lauf für Lauf mit dem alten Code verglichen.
 
 | Datei | Strategie |
 |---|---|

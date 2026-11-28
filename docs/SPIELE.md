@@ -91,5 +91,32 @@ Der gefangene Einsatz zählt weiter zum Kontostand, ist aber nicht frei verfügb
 - Die Wettarten folgen im Code exakt den Feldern des echten Tisches. Das wird in Tests geprüft (siehe [ENTWICKLUNG.md](ENTWICKLUNG.md)).
 - Eine ungültige Wette (falsche Felder, Wettart der anderen Variante, Einsatz nicht größer 0) wird mit einer deutschen Fehlermeldung abgelehnt.
 
+### Tischlimits
+Echte Tische haben nicht nur ein Minimum und Maximum, sondern Grenzen je Feldtyp und oft für den Gesamteinsatz. Der Simulator bildet drei Ebenen ab (Code: `engine/limits.js`, Prüfung in `engine/session.js`):
+
+1. **Standard** (Tischminimum, Tischmaximum): gilt je Einzelwette für jede Wettart ohne eigene Grenze. Ältere Einstellungen bestehen nur daraus und verhalten sich genau wie früher.
+2. **Je Feldtyp**, gruppiert nach Auszahlung: 35:1 (Plein), 17:1 (Split), 11:1 (Street, Trio), 8:1 (Corner, First Four), 6:1 (Basket, nur amerikanisch), 5:1 (Sixline), 2:1 (Dutzend, Kolonne), 1:1 (einfache Chancen). Minimum und Maximum je Gruppe sind einzeln einstellbar; ein leerer Wert übernimmt den Standard.
+3. **Gesamteinsatz je Spin**: Summe aller neuen Einsätze eines Spins, mindestens und/oder höchstens (leer = keine Grenze). Gefangene En-Prison-Einsätze zählen nicht mit.
+
+Prüfung beim Setzen, Wette für Wette in der übergebenen Reihenfolge:
+- Einsatz unter dem Minimum oder über dem Maximum seines Feldtyps: Wette abgelehnt.
+- Wette würde den höchsten Gesamteinsatz überschreiten: diese Wette abgelehnt, frühere bleiben.
+- Nicht genug Guthaben: Wette abgelehnt.
+- Liegt die Summe der angenommenen Wetten danach unter dem Mindest-Gesamteinsatz, werden alle abgelehnt; der Spin läuft ohne Einsatz.
+
+Jede Ablehnung hat eine Meldung, z. B. „Einsatz 5 liegt unter dem Tischminimum 10 für Rot (1:1).“, und einen Code (`below_min`, `above_max`, `total_max`, `total_min`, `funds`, `invalid`).
+
+**Pleite** ist, wer den kleinsten Einsatz des Tisches nicht mehr bezahlen kann: das kleinste Minimum aller Feldtypen der Variante, mindestens der Mindest-Gesamteinsatz. In der Simulation endet ein Lauf außerdem als pleite, wenn die Strategie setzen will, das Geld aber für keine ihrer Wetten bis zu deren Minimum reicht (z. B. Martingale auf Rot mit 3 € Rest an einem Tisch mit 5 € Minimum für 1:1). Sonst würde der Lauf bis zur Sicherheitsgrenze aussetzen.
+
+Vorlagen (typische Tische, keine echten Casinos; das Maximum steigt mit der Zahl der abgedeckten Zahlen):
+
+| Vorlage | Standard | 35:1 | 17:1 | 11:1 | 8:1 | 6:1 | 5:1 | 2:1 | 1:1 | je Spin |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Online-Tisch 0,10 € | 0,10–2.500 | bis 100 | bis 200 | bis 300 | bis 400 | bis 500 | bis 600 | 1–1.500 | 1–2.500 | bis 5.000 |
+| Spielbank 2 € | 2–3.000 | bis 100 | bis 200 | bis 300 | bis 400 | bis 500 | bis 600 | bis 1.500 | bis 3.000 | – |
+| Las-Vegas-Tisch 10 € | 1–5.000 | bis 200 | bis 400 | bis 600 | bis 800 | bis 1.000 | bis 1.200 | 10–2.500 | 10–5.000 | 10–10.000 |
+
+Am Las-Vegas-Tisch kosten Innenwetten ab 1 € je Wette, zusammen müssen aber mindestens 10 € auf dem Tisch liegen.
+
 ## Blackjack (Phase 3)
 Noch nicht spezifiziert. Hier kommen später Regeln, Varianten und Auszahlungen hinein.

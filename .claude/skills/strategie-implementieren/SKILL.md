@@ -47,7 +47,7 @@ Worauf es ankommt und warum:
 - **Zufall bei der Platzierung** (z. B. zufällige Felder): eigenen Generator aus `ctx.seed` bauen (Beispiel: `strategies/trinity.js`), nie `Math.random`.
 - **Zustand nur in `ctx.state`, in `init` anlegen.** Jeder Lauf beginnt frisch; Zustand außerhalb würde Läufe vermischen.
 - **Kein `Math.random`, keine Uhrzeit.** Zufall kommt nur aus dem Seed, sonst sind Läufe nicht reproduzierbar (die Engine wirft bei `Math.random` einen Fehler).
-- **Nie mehr als `ctx.available` setzen**, `ctx.limits.min` und `ctx.limits.max` beachten. Abgelehnte Wetten verpuffen; setzt eine Strategie dauerhaft zu hoch, läuft der Lauf bis zur Sicherheitsgrenze, ohne dass etwas passiert.
+- **Nie mehr als `ctx.available` setzen und die Tischlimits je Wettart beachten:** `ctx.limitFor(type)` liefert `{ min, max }` der Wettart (Limit ihres Feldtyps, z. B. 1:1 oder 35:1; das Maximum schon durch den höchsten Gesamteinsatz begrenzt). `ctx.limits.total` hat `{ min, max }` für die Summe aller Wetten eines Spins (`null` = keine Grenze). Nicht `ctx.limits.min/max` verwenden: das ist nur der Standard für Wettarten ohne eigene Grenze. Übliches Muster für eine einzelne Wette: Einheit = `Math.max(ctx.params.baseBet, ctx.limitFor(type).min, ctx.limits.total.min ?? 0)`, über `ctx.limitFor(type).max` Progression neu beginnen (siehe `strategies/martingale.js`); für feste Muster mit mehreren Wetten `fitPattern` in `strategies/james-bond.js`. Abgelehnte Wetten verpuffen. Kann die Strategie ihr Minimum nicht mehr bezahlen, soll sie trotzdem ihre Wette zurückgeben (z. B. `Math.min(einsatz, ctx.available)`): Die Engine erkennt daran „pleite“. Gibt sie stattdessen `[]` zurück, setzt der Lauf bis zur Sicherheitsgrenze aus.
 - **Ergebnis über `result.bets` auswerten**, nicht über die Farbe nachrechnen: `won`, `payout` und `status` berücksichtigen Null-Regeln korrekt. Einträge mit `bet.type === 'en_prison'` sind keine neuen Einsätze.
 - Zahlen sind ganze Zahlen 0–36, die Doppel-Null ist der Text `'00'`. Farben: `'rot'`, `'schwarz'`, `'grün'`.
 
@@ -57,7 +57,7 @@ node .claude/skills/strategie-implementieren/scripts/check-strategy.mjs strategi
 ```
 Mit `--spins 0` entfällt das Protokoll (nur Kurzsimulation). Das Skript lädt die Strategie wie die App, spielt die vorgegebenen Ergebnisse und zeigt je Spin Zahl, Wetten, Gewinn, Kontostand und abgelehnte Wetten. Danach folgt eine kurze Simulation (1.000 Läufe × 200 Spins) mit Kennzahlen, Ende-Gründen und Warnungen. Weitere Optionen: `--help`.
 
-Wähle die Folgen so, dass jeder Zweig der Regeln vorkommt: Verlustserie, Gewinn, Reset, Tischmaximum (`--max 50`), knappes Guthaben (`--bankroll 60`), Null (`--forced "0,…"`, mit `--rule la_partage` oder `--rule en_prison`). Rechne die erwarteten Einsätze vorher von Hand aus und vergleiche. Weicht etwas ab, korrigiere die Strategie – oder kläre mit dem Nutzer, falls die Regel selbst unklar war.
+Wähle die Folgen so, dass jeder Zweig der Regeln vorkommt: Verlustserie, Gewinn, Reset, Tischmaximum (`--max 50`), knappes Guthaben (`--bankroll 60`), Null (`--forced "0,…"`, mit `--rule la_partage` oder `--rule en_prison`), Limits je Feldtyp (`--table online`, `--table spielbank`, `--table vegas`: es darf nichts abgelehnt werden). Rechne die erwarteten Einsätze vorher von Hand aus und vergleiche. Weicht etwas ab, korrigiere die Strategie – oder kläre mit dem Nutzer, falls die Regel selbst unklar war.
 
 Warnsignale in der Ausgabe: viele abgelehnte Wetten, Läufe mit Ende „Sicherheitsgrenze“, Fehler mit Zeilennummer.
 

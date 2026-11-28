@@ -12,6 +12,20 @@
 //
 // Tischmaximum überschritten: neue Serie (der Rückstand wird abgeschrieben). Nicht genug
 // Guthaben: den Rest setzen.
+
+/** Dutzend oder Kolonne, je nach Parameter. */
+function kindOf(ctx) {
+  return ctx.params.kind === 'kolonne' ? 'kolonne' : 'dutzend';
+}
+
+/**
+ * Einheit: der Basiseinsatz, mindestens das Minimum der Wettart am Tisch (Tischlimit je Feldtyp;
+ * liegt die Wette allein auf dem Tisch, auch der Mindest-Gesamteinsatz je Spin).
+ */
+function unitOf(ctx) {
+  return Math.max(ctx.params.baseBet, ctx.limitFor(kindOf(ctx)).min, ctx.limits.total.min ?? 0);
+}
+
 export default {
   name: 'Dutzend-Martingale',
   description: 'Ein Dutzend (oder eine Kolonne), nach Fehlschlag mal 2 (oder 3), nach Treffer zurück auf 1 Einheit.',
@@ -37,19 +51,19 @@ export default {
   },
 
   init(ctx) {
-    ctx.state.bet = ctx.params.baseBet;
+    ctx.state.bet = unitOf(ctx);
   },
 
   nextBets(ctx) {
-    if (ctx.state.bet > ctx.limits.max) ctx.state.bet = ctx.params.baseBet;
+    if (ctx.state.bet > ctx.limitFor(kindOf(ctx)).max) ctx.state.bet = unitOf(ctx);
     const field = [1, 2, 3].includes(Number(ctx.params.field)) ? Number(ctx.params.field) : 2;
-    return [{ type: ctx.params.kind === 'kolonne' ? 'kolonne' : 'dutzend', fields: [field], amount: Math.min(ctx.state.bet, ctx.available) }];
+    return [{ type: kindOf(ctx), fields: [field], amount: Math.min(ctx.state.bet, ctx.available) }];
   },
 
   onResult(ctx, result) {
     const outcome = result.bets[0];
     if (!outcome) return;
-    if (outcome.won) ctx.state.bet = ctx.params.baseBet;
+    if (outcome.won) ctx.state.bet = unitOf(ctx);
     else ctx.state.bet = outcome.bet.amount * Math.max(1, Number(ctx.params.factor) || 2);
   },
 };

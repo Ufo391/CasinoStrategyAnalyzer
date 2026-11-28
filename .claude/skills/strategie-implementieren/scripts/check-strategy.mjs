@@ -9,6 +9,7 @@ const { compileStrategy, parseStrategyFile, strategyToJson, StrategyError } = aw
 const { runSimulation, normalizeConfig, END_REASONS } = await import(new URL('engine/simulator.js', root));
 const { createRoulette } = await import(new URL('engine/games/roulette.js', root));
 const { parseForcedInput } = await import(new URL('engine/forced.js', root));
+const { LIMIT_TEMPLATES, describeLimits } = await import(new URL('engine/limits.js', root));
 
 const HELP = `Prüft eine Strategie mit der Engine des Casino-Simulators.
 
@@ -22,6 +23,8 @@ Optionen:
   --variant european|american     (Standard european)
   --rule none|la_partage|en_prison (Standard none)
   --bankroll N  --base N  --min N  --max N   (Standard 1000, 10, 1, 1000)
+  --table online|spielbank|vegas  Tischlimits einer Vorlage (Limits je Feldtyp und je Spin),
+                       ersetzt --min/--max
   --seed N             Seed (Standard 1)
   --param key=value    Parameter überschreiben, mehrfach möglich
   --json ziel.json     zusätzlich als .json-Datei zum Hochladen speichern
@@ -42,6 +45,18 @@ function parseArgs(argv) {
   }
   opts.file = rest[0];
   return opts;
+}
+
+/** Tischlimits aus --table (Vorlage) oder --min/--max. */
+function tableLimits(o) {
+  if (!o.table) return { min: Number(o.min ?? 1), max: Number(o.max ?? 1000) };
+  const key = String(o.table).toLowerCase();
+  const t = LIMIT_TEMPLATES.find((x) => x.name.toLowerCase().replace(/[^a-z]/g, '').startsWith(key.replace(/[^a-z]/g, '')));
+  if (!t) {
+    console.error(`Unbekannte Vorlage "${o.table}". Möglich: online, spielbank, vegas.`);
+    process.exit(1);
+  }
+  return t.limits;
 }
 
 const fmt = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
@@ -83,11 +98,12 @@ const base = {
   rule: opts.rule ?? 'none',
   startBankroll: Number(opts.bankroll ?? 1000),
   baseBet: Number(opts.base ?? params.baseBet ?? 10),
-  limits: { min: Number(opts.min ?? 1), max: Number(opts.max ?? 1000) },
+  limits: tableLimits(opts),
   seed: Number(opts.seed ?? 1),
   params,
 };
 const game = createRoulette({ variant: base.variant, rule: base.rule });
+console.log(`Tischlimits: ${describeLimits(normalizeConfig(base).limits, { variant: base.variant })}`);
 
 // Wraps the strategy so that bets rejected by the engine (limit, money, invalid fields) are reported.
 function withRejections(onRejected) {

@@ -1,6 +1,7 @@
 // Optimization: tries combinations of strategy and table parameters and ranks them by a goal
 // (see docs/OPTIMIERUNG.md). Pure module: candidate generation, metrics and ranking run in the
 // worker, in the UI and in tests the same way.
+import { normalizeLimits } from './limits.js';
 import { createRng } from './rng.js';
 import { median, END_REASONS } from './stats.js';
 
@@ -159,6 +160,11 @@ export function applyCandidate(baseConfig, candidate) {
 export function invalidReason(config) {
   if (!(config.limits.min > 0)) return 'Tischminimum muss größer 0 sein.';
   if (config.limits.min > config.limits.max) return 'Tischminimum über Tischmaximum.';
+  try {
+    normalizeLimits(config.limits); // Limits je Feldtyp und Gesamteinsatz müssen zum variierten Standard passen
+  } catch (err) {
+    return err.message;
+  }
   if (!(config.baseBet > 0)) return 'Basiseinsatz muss größer 0 sein.';
   if (config.baseBet < config.limits.min) return 'Basiseinsatz unter Tischminimum.';
   if (config.baseBet > config.limits.max) return 'Basiseinsatz über Tischmaximum.';

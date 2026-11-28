@@ -18,9 +18,12 @@ import { playEvent } from './sound.js';
 import * as appSettings from './settings-store.js';
 import { createPresetControl } from './table-presets.js';
 import { createSpinPager } from './spin-table.js';
+import { createLimitsEditor } from './limits-editor.js';
+import { smallestStake, hasExtraLimits, describeLimits } from '../engine/limits.js';
 import { historyCsv, summaryCsv, csvFileName, CSV_VERSION } from '../export/csv.js';
 
 const SETTINGS_KEY = 'simSettings';
+const LIMITS_KEY = 'simLimitExtras'; // Limits je Feldtyp und je Spin (Standard steht in simSettings)
 const KPI_HIDDEN_KEY = 'kpiHidden';
 const COMPARE_KEY = 'comparisons';
 const MAX_COMPARISONS = 30;
@@ -51,6 +54,12 @@ let stallTimer = null;
 let lastMessageAt = 0;
 let lastResult = null;
 let onOpenEditor = () => {};
+let limitsEditor = null;
+
+/** Kleinster Einsatz, mit dem an diesem Tisch noch gesetzt werden kann (darunter pleite, nicht fortsetzbar). */
+function minStakeOf(config) {
+  return smallestStake(config.limits, config.variant);
+}
 
 // ---------- settings ----------
 
@@ -61,6 +70,7 @@ function saveSettings() {
     values[id] = el.type === 'checkbox' ? el.checked : el.value;
   }
   storage.save(SETTINGS_KEY, values);
+  if (limitsEditor) storage.save(LIMITS_KEY, limitsEditor.extras());
 }
 
 function restoreSettings(values) {
@@ -96,7 +106,8 @@ function updateSummaries() {
     const extra = Object.entries(params).filter(([k]) => k !== 'baseBet').map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`);
     set('strategy', [s.name, ...extra].join(' · '));
   }
-  set('table', `${VARIANT_LABELS[$('#sim-variant').value]} · ${RULE_LABELS[$('#sim-rule').value]} · Start ${money(n('sim-bankroll'))} · Basis ${money(n('sim-basebet'))} · Tisch ${money(n('sim-min'))}–${money(n('sim-max'))}`);
+  const extras = limitsEditor && hasExtraLimits(limitsEditor.extras()) ? ' · Limits je Feldtyp' : '';
+  set('table', `${VARIANT_LABELS[$('#sim-variant').value]} · ${RULE_LABELS[$('#sim-rule').value]} · Start ${money(n('sim-bankroll'))} · Basis ${money(n('sim-basebet'))} · Tisch ${money(n('sim-min'))}–${money(n('sim-max'))}${extras}`);
   const end = [];
   if ($('#end-bust').checked) end.push('Pleite');
   if ($('#end-target-on').checked) end.push(`Ziel ${money(n('end-target'))}`);
@@ -331,13 +342,21 @@ function readConfig() {
   const { values: params, error: paramError } = readParams();
   if (paramError) errors.push(paramError);
 
+  // Tischlimits: Standard aus Minimum/Maximum, dazu Limits je Feldtyp und je Spin aus dem Editor.
+  let limits = { min: num('sim-min', 'Tischminimum'), max: num('sim-max', 'Tischmaximum') };
+  if (limitsEditor && limits.min !== null && limits.max !== null && !Number.isNaN(limits.min) && !Number.isNaN(limits.max)) {
+    const read = limitsEditor.read();
+    if (read.error) errors.push(read.error);
+    else limits = read.limits;
+  }
+
   const config = {
     game: 'roulette',
     variant,
     rule,
     startBankroll: num('sim-bankroll', 'Startkapital'),
     baseBet: num('sim-basebet', 'Basiseinsatz'),
-    limits: { min: num('sim-min', 'Tischminimum'), max: num('sim-max', 'Tischmaximum') },
+    limits,
     end,
     runs: num('sim-runs', 'Anzahl Läufe'),
     seed,
@@ -516,7 +535,7 @@ function applyContinuation(result, results) {
 /** Continues every run that is not bust by one more segment with the same settings and end conditions. */
 function continueSession(result) {
   const { config, runs } = result;
-  const list = liquidRuns(runs, config.limits.min);
+  const list = liquidRuns(runs, minStakeOf(config));
   if (list.length === 0) return;
   if (!runs.segments) runs.segments = new Uint32Array(runs.finals.length).fill(1);
   const logLength = new Map(result.logs.map((l) => [l.run, l.spins.length]));
@@ -538,7 +557,7 @@ function continueSession(result) {
       applyContinuation(result, msg.results);
       updateComparison(result);
       persistSession(result);
-      const left = liquidRuns(runs, config.limits.min).length;
+      const left = liquidRuns(runs, minStakeOf(config)).length;
       showLoadedResult(result, left ? `Fortgesetzt · ${runsText(left)} noch nicht pleite` : 'Fortgesetzt · alle Läufe sind pleite');
     },
     onError: (error) => {
@@ -600,7 +619,7 @@ function renderResult(result) {
   const params = result.strategy?.params ?? {};
   const paramText = Object.entries(params).map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`).join(', ');
 
-  const liquid = liquidRuns(result.runs, config.limits.min).length;
+  const liquid = liquidRuns(result.runs, minStakeOf(config)).length;
   const continued = result.continuations ?? 0;
   box.append(...[
     h('div', { class: 'card-head' },
@@ -611,7 +630,7 @@ function renderResult(result) {
         result.loaded ? h('span', { class: 'badge', title: 'Aus dem Vergleich geladen' }, 'geladen') : null)),
     h('p', { class: 'meta-line' },
       `${VARIANT_LABELS[config.variant]}, ${RULE_LABELS[config.rule]} · ${int(config.runs)} Läufe · Seed ${config.seed} · `,
-      `Start ${money(config.startBankroll)}, Basis ${money(config.baseBet)}, Tisch ${money(config.limits.min)}–${money(config.limits.max)} · `,
+      `Start ${money(config.startBankroll)}, Basis ${money(config.baseBet)}, Tisch ${describeLimits(config.limits, { variant: config.variant })} · `,
       `${endSummary(config.end)} · ${int(result.totalSpins)} Spins${continued ? '' : ` in ${duration(result.durationMs)}`}`,
       result.startedAt ? ` · ${new Date(result.startedAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}` : ''),
     paramText ? h('p', { class: 'meta-line' }, `Parameter: ${paramText}`) : null,
@@ -1004,7 +1023,7 @@ function renderRunSection(box, result) {
   const setOrder = (next) => {
     order = next;
     storage.save('runOrder', order);
-    ranking = rankRuns(runs, order, { includeForced, minBet: config.limits.min });
+    ranking = rankRuns(runs, order, { includeForced, minBet: minStakeOf(config) });
     posLabel.textContent = order === 'run' ? 'Lauf' : order === 'liquid' ? 'Nr.' : 'Platz';
     posInput.setAttribute('aria-label', order === 'run' ? 'Laufnummer' : 'Platz in der Rangliste');
     posInput.max = String(Math.max(1, ranking.length));
@@ -1082,7 +1101,7 @@ function updateComparison(result) {
   if (!entry) return;
   entry.stats = comparisonStats(result.stats);
   entry.continuations = result.continuations ?? 0;
-  entry.liquid = liquidRuns(result.runs, result.config.limits.min).length;
+  entry.liquid = liquidRuns(result.runs, minStakeOf(result.config)).length;
   storage.save(COMPARE_KEY, list);
   renderComparisons();
 }
@@ -1136,7 +1155,7 @@ function addComparison(result) {
     config: result.config,
     stats: comparisonStats(s),
     continuations: result.continuations ?? 0,
-    liquid: liquidRuns(result.runs, result.config.limits.min).length,
+    liquid: liquidRuns(result.runs, minStakeOf(result.config)).length,
   };
   const list = [entry, ...(storage.load(COMPARE_KEY, []) || [])].slice(0, MAX_COMPARISONS);
   storage.save(COMPARE_KEY, list);
@@ -1164,6 +1183,7 @@ function applyConfig(entry) {
   set('sim-basebet', c.baseBet);
   set('sim-min', c.limits.min);
   set('sim-max', c.limits.max);
+  if (limitsEditor) limitsEditor.setExtras(c.limits);
   $('#end-bust').checked = c.end.bust;
   for (const [key, toggle, input] of [['target', 'end-target-on', 'end-target'], ['spins', 'end-spins-on', 'end-spins'], ['stopLoss', 'end-stoploss-on', 'end-stoploss'], ['winGoal', 'end-wingoal-on', 'end-wingoal']]) {
     $(`#${toggle}`).checked = c.end[key] !== null;
@@ -1281,6 +1301,16 @@ export function selectStrategy(id) {
 export function initSimulation({ openEditor }) {
   onOpenEditor = openEditor;
   restoreSettings(storage.load(SETTINGS_KEY, null));
+  // Limits je Feldtyp und je Spin, unter Tischminimum/-maximum.
+  limitsEditor = createLimitsEditor({
+    idPrefix: 'sim', minInput: $('#sim-min'), maxInput: $('#sim-max'), variantSelect: $('#sim-variant'),
+    onChange: () => {
+      saveSettings();
+      updateSummaries();
+    },
+  });
+  limitsEditor.setExtras(storage.load(LIMITS_KEY, null) ?? {});
+  $('#sim-limits').append(limitsEditor.el);
   if ($('#sim-seed').value.trim() === '') $('#sim-seed').value = String(randomSeed());
   updateEndRows();
   updateDebugBadge();
@@ -1300,11 +1330,12 @@ export function initSimulation({ openEditor }) {
       const num = (id) => numberValue($(`#${id}`));
       const values = {
         variant: $('#sim-variant').value, rule: $('#sim-rule').value, startBankroll: num('sim-bankroll'),
-        baseBet: num('sim-basebet'), min: num('sim-min'), max: num('sim-max'),
+        baseBet: num('sim-basebet'), min: num('sim-min'), max: num('sim-max'), ...limitsEditor.extras(),
       };
       const bad = ['startBankroll', 'baseBet', 'min', 'max'].some((k) => values[k] === null || Number.isNaN(values[k]));
       if (bad) return { values, error: 'Startkapital, Basiseinsatz und Tischlimit müssen Zahlen sein.' };
-      if (!(values.min > 0) || values.max < values.min) return { values, error: 'Tischlimit prüfen: Minimum größer 0, Maximum mindestens so groß.' };
+      const { error } = limitsEditor.read();
+      if (error) return { values, error: `Tischlimit prüfen: ${error}` };
       return { values, error: null };
     },
     apply: (p) => {
@@ -1314,6 +1345,9 @@ export function initSimulation({ openEditor }) {
       if (p.baseBet !== undefined && p.baseBet !== null) $('#sim-basebet').value = String(p.baseBet);
       $('#sim-min').value = String(p.min);
       $('#sim-max').value = String(p.max);
+      // Ältere Presets ohne Limits je Feldtyp lassen diese unverändert.
+      if (p.types || p.total) limitsEditor.setExtras(p);
+      else limitsEditor.refresh();
       updateEndRows();
       saveSettings();
       updateSummaries();

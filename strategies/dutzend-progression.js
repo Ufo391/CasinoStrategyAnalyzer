@@ -13,6 +13,20 @@
 //
 // Tischmaximum überschritten: neue Serie (der Rückstand wird abgeschrieben). Nicht genug
 // Guthaben: den Rest setzen.
+
+/** Dutzend oder Kolonne, je nach Parameter. */
+function kindOf(ctx) {
+  return ctx.params.kind === 'kolonne' ? 'kolonne' : 'dutzend';
+}
+
+/**
+ * Einheit: der Basiseinsatz, mindestens das Minimum der Wettart am Tisch (Tischlimit je Feldtyp;
+ * liegt die Wette allein auf dem Tisch, auch der Mindest-Gesamteinsatz je Spin).
+ */
+function unitOf(ctx) {
+  return Math.max(ctx.params.baseBet, ctx.limitFor(kindOf(ctx)).min, ctx.limits.total.min ?? 0);
+}
+
 export default {
   name: 'Dutzend-Progression',
   description: 'Ein Dutzend (oder eine Kolonne), Einsatz 1, 1, 2, 3, 4, 6, 9, 14 … Einheiten: jeder Treffer holt die Serie mit +1 Einheit zurück.',
@@ -38,20 +52,20 @@ export default {
   },
 
   nextBets(ctx) {
-    const unit = ctx.params.baseBet;
+    const unit = unitOf(ctx);
     let units = Math.ceil((ctx.state.lossUnits + 1) / 2);
-    if (units * unit > ctx.limits.max) {
+    if (units * unit > ctx.limitFor(kindOf(ctx)).max) {
       ctx.state.lossUnits = 0;
       units = 1;
     }
     const field = [1, 2, 3].includes(Number(ctx.params.field)) ? Number(ctx.params.field) : 2;
-    return [{ type: ctx.params.kind === 'kolonne' ? 'kolonne' : 'dutzend', fields: [field], amount: Math.min(units * unit, ctx.available) }];
+    return [{ type: kindOf(ctx), fields: [field], amount: Math.min(units * unit, ctx.available) }];
   },
 
   onResult(ctx, result) {
     const outcome = result.bets[0];
     if (!outcome) return;
     if (outcome.won) ctx.state.lossUnits = 0;
-    else ctx.state.lossUnits += outcome.bet.amount / ctx.params.baseBet; // tatsächlich gesetzt (auch Rest)
+    else ctx.state.lossUnits += outcome.bet.amount / unitOf(ctx); // tatsächlich gesetzt (auch Rest)
   },
 };

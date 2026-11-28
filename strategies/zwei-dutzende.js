@@ -59,14 +59,23 @@ export default {
       const fixed = String(ctx.params.choice).split('+').map(Number).filter((g) => g >= 1 && g <= 3);
       ctx.state.pair = fixed.length === 2 && fixed[0] !== fixed[1] ? fixed : [1, 2];
     }
-    const unit = ctx.params.baseBet;
+    // Tischlimit je Feldtyp: jedes Dutzend mindestens das Minimum, beide zusammen mindestens der
+    // Mindest-Gesamteinsatz; über dem Maximum (je Dutzend oder gesamt) beginnt die Reihe neu.
+    const lim = ctx.limitFor(kind);
+    const totalMin = ctx.limits.total.min ?? 0;
+    const totalMax = ctx.limits.total.max;
+    const need = Math.max(lim.min, totalMin / 2);
+    const unit = ctx.params.baseBet >= need ? ctx.params.baseBet : Math.ceil(need * 100 - 1e-9) / 100;
     let stake = unit * Math.max(1, ctx.params.factor) ** ctx.state.step;
-    if (stake > ctx.limits.max) {
+    if (stake > lim.max || (totalMax !== null && 2 * stake > totalMax)) {
       ctx.state.step = 0;
       stake = unit;
     }
     const each = Math.min(stake, Math.floor((ctx.available / 2) * 100) / 100);
-    if (each < ctx.limits.min) return [{ type: kind, fields: [ctx.state.pair[0]], amount: Math.min(stake, ctx.available) }];
+    if (each < lim.min || 2 * each < totalMin) {
+      // Reicht nicht mehr für zwei: Rest auf ein Dutzend.
+      return [{ type: kind, fields: [ctx.state.pair[0]], amount: Math.min(Math.max(stake, totalMin), ctx.available) }];
+    }
     return ctx.state.pair.map((g) => ({ type: kind, fields: [g], amount: each }));
   },
 
