@@ -28,19 +28,22 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 | `strategies/` | Mitgelieferte Strategien, Vorlage für eigene (`index.js` listet sie) |
 | `simulation.worker.js` | Führt Prüfungen und Simulationen im Hintergrund aus |
 | `export/csv.js` | Erzeugt CSV aus Verlauf, Zusammenfassung und Optimierung |
-| `ui/app.js` | Einstieg, Tab-Navigation |
-| `ui/simulation.js` | Formular in aufklappbaren Abschnitten mit Zusammenfassung, Worker-Steuerung, Ergebnis in Reitern (Übersicht, Verteilung über `ui/histogram.js`, Peaks & Drawdowns, Einzellauf, Export), Vergleich |
-| `ui/optimizer.js` | Bereich Optimierung: Formular, Worker-Pool, Suche und Bestätigung, Ergebnis (Beste, Schlechteste, Einfluss, alle Versuche, Export) |
+| `ui/app.js` | Einstieg, Tab-Navigation (Play, Simulator, Optimizer, Plan; die Adressen bleiben `#manuell`, `#simulation`, `#optimierung`, `#strategien`) |
+| `ui/nav-progress.js` | Fortschritt einer Berechnung als goldene Füllung der Menü-Beschriftung (`setNavProgress`, `finishNavProgress`) |
+| `ui/simulation.js` | Formular in aufklappbaren Abschnitten mit Zusammenfassung, Worker-Steuerung, Ergebnis in Reitern (Übersicht mit ausblendbaren Kacheln, Einzellauf, Peaks & Drawdowns, Verteilung über `ui/histogram.js`, Export), Vergleich |
+| `ui/spin-table.js` | Spin-Tabelle mit Blätterleiste (Spin, Zahl, Gewinn, Kontostand, Wette), gemeinsam für Einzellauf und Play |
+| `ui/table-presets.js` | Presets für „Spiel und Tisch“: Speicher und Bedienelement, gemeinsam für Simulator und Play |
+| `ui/optimizer.js` | Bereich Optimizer: Formular, Worker-Pool, Suche und Bestätigung, Ergebnis (Beste, Schlechteste, Einfluss, alle Versuche, Export) |
 | `ui/session-store.js` | Gespeicherte Sessions in IndexedDB (Konfiguration, Strategie-Code, Abschnitte je Lauf, Ergebnis) für „Laden“ im Vergleich |
 | `ui/code-editor.js` | Code-Editor der Strategien mit CodeMirror 6 (`vendor/codemirror.js`): VS-Code-Farben, Falten, Fehlermarkierung |
 | `vendor/codemirror.js` | CodeMirror 6 als eine gebündelte Datei (MIT), erzeugt mit `tools/codemirror/` (siehe [ENTWICKLUNG.md](ENTWICKLUNG.md)) |
 | `ui/tabs.js` | Reiter innerhalb einer Karte; Inhalte werden erst beim ersten Öffnen erzeugt, Pfeiltasten wechseln |
-| `ui/linechart.js` | Linien-Chart des Kontostands über die Spins (Simulation und Manuell) |
-| `ui/manual.js` | Manueller Modus und Debug-Warteschlange, Tisch in `ui/table.js`, Sounds über `ui/sound.js` |
+| `ui/linechart.js` | Linien-Chart des Kontostands über die Spins (Simulator und Play) |
+| `ui/manual.js` | Play (manueller Modus) und Debug-Warteschlange, Tisch in `ui/table.js`, Sounds über `ui/sound.js` |
 | `ui/chips.js`, `ui/chip-store.js`, `ui/chip-picker.js` | Jetons: Standard-Set, eigene Jetons, Aktiv-Zustand, Farbwahl (rein, getestet), gemeinsamer Speicher für Einstellungen und Tisch, Auswahlliste |
 | `ui/settings.js` | Bereich Einstellungen; Werte in `ui/settings-store.js` |
 | `ui/music.js` | Hintergrundmusik über die YouTube-IFrame-API, Link-Erkennung in `ui/youtube-url.js` |
-| `ui/editor.js` | Strategie-Editor; Ablage der Strategien in `ui/strategies.js` |
+| `ui/editor.js` | Strategie-Editor mit Aktiv-Schaltern; Ablage der Strategien und Aktiv-Zustand in `ui/strategies.js` |
 | `ui/dom.js`, `ui/storage.js` | Hilfsfunktionen für DOM, Formatierung und localStorage |
 | `tests/` | Eigener Test-Runner und Tests, siehe [ENTWICKLUNG.md](ENTWICKLUNG.md) |
 
@@ -75,7 +78,7 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 - Jeder Lauf erhält ein frisches Strategie-Objekt (der Code wird pro Lauf neu ausgewertet). Zustand aus einem Lauf kann so nicht in den nächsten gelangen.
 
 ## Musik und Sounds
-- **Sounds** werden mit der Web Audio API erzeugt (keine Audiodateien). Browser erlauben Ton erst nach einer Nutzeraktion; der Audio-Kontext wird deshalb im Klick auf „Drehen“ entsperrt.
+- **Sounds** werden mit der Web Audio API erzeugt (keine Audiodateien). Browser erlauben Ton erst nach einer Nutzeraktion; der Audio-Kontext wird deshalb im Klick auf „Drehen“ bzw. auf den Start einer Simulation oder Optimierung entsperrt. So kann der Fertig-Ton am Ende ohne neuen Klick spielen.
 - **Musik:** Die YouTube-IFrame-API (`https://www.youtube.com/iframe_api`) wird erst geladen, wenn ein Link abgespielt wird. Der Player nutzt `youtube-nocookie.com`.
 - Der Player liegt in einem festen Container außerhalb der Bereiche (`#music-dock`). So läuft die Musik beim Wechsel der Bereiche weiter. Ein iframe darf nicht im DOM verschoben werden, sonst lädt er neu; ausgeblendet wird er deshalb per CSS außerhalb des sichtbaren Bereichs, nicht mit `display: none`.
 
@@ -90,12 +93,15 @@ Der manuelle Modus nutzt die Engine direkt in der Oberfläche (ohne Strategie-Co
 | `manualChip` | gewählter Jetonwert |
 | `manualChips` | alle Jetons (Wert, Farbe, Standard oder eigener, aktiv) |
 | `evalThresholds` | Schwellen für große Peaks (€), Drawdowns (%) und Endkontostand (€) |
-| `spinPageSize` | Spins je Seite im Einzellauf |
+| `spinPageSize` | Spins je Seite der Spin-Tabelle (Einzellauf und Play) |
+| `kpiHidden` | ausgeblendete Kacheln der Übersicht |
+| `tablePresets` | Presets für „Spiel und Tisch“ (Name, Variante, Sonderregel, Startkapital, Basiseinsatz, Tischlimit) |
+| `strategiesInactive` | ids der inaktiven Strategien |
 | `runOrder`, `runTopCount` | gewählte Reihenfolge und Länge der Top-Liste im Einzellauf |
 | `simSections`, `simResultTab` | offene Abschnitte des Simulationsformulars, zuletzt gewählter Ergebnis-Reiter |
 | `optSettings` | Formular der Optimierung: Strategie, was variiert (Bereiche, Auswahl), Ziel, Schwellen, Bedingungen, Aufwand |
 | `optSections`, `optResultTab` | offene Abschnitte und zuletzt gewählter Ergebnis-Reiter der Optimierung |
-| `settings` | Einstellungen: Sounds, YouTube-Link, Lautstärke, Video anzeigen |
+| `settings` | Einstellungen: Sounds, YouTube-Links (`musicTracks`, aktiver Titel `musicActive`), Lautstärke, Video anzeigen, Debug-Funktionen (`debugEnabled`) |
 
 Gespeicherte Sessions liegen nicht im localStorage (zu klein für Ergebnisse mit vielen Läufen), sondern in IndexedDB: Datenbank `casino-sim`, Speicher `sessions`, ein Eintrag je Session (`id` = Session-ID), siehe `ui/session-store.js`.
 

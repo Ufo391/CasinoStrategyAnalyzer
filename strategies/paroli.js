@@ -18,7 +18,10 @@ export default {
   },
   paramLabels: {
     betType: 'Einfache Chance',
-    maxWins: 'Gewinne in Folge bis zum Zurücksetzen',
+    maxWins: 'Gewinne bis Reset',
+  },
+  paramHelp: {
+    maxWins: 'Nach so vielen Gewinnen in Folge wird der Gewinn gesichert und wieder mit dem Basiseinsatz begonnen (üblich 3).',
   },
   paramOptions: {
     betType: ['rot', 'schwarz', 'gerade', 'ungerade', 'manque', 'passe'],

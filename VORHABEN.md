@@ -11,10 +11,10 @@ Casinospiele im Schnelldurchlauf simulieren, um Einsatzstrategien anhand ihres E
 - **Phase 3:** Weitere Spiele, z. B. Blackjack – offen
 
 ## Betriebsmodi
-1. **Simulation:** Strategie läuft automatisch im Schnelldurchlauf, viele Läufe, Auswertung und Export.
-2. **Manuell:** Der Nutzer setzt selbst Wetten und dreht selbst am Rad. Dient dem Strategie-Entwurf und dem Test der Spiel-Logik.
-3. **Debug:** Das nächste Ergebnis wird fest vorgegeben (z. B. 31 statt Zufall). Nur für Testzwecke, im Export markiert.
-4. **Optimierung:** Strategie- und Tischparameter werden automatisch variiert, um ein Ziel unter Bedingungen bestmöglich (und schlechtestmöglich) zu erreichen (siehe [OPTIMIERUNG.md](docs/OPTIMIERUNG.md)).
+1. **Simulation (Simulator):** Strategie läuft automatisch im Schnelldurchlauf, viele Läufe, Auswertung und Export.
+2. **Manuell (Play):** Der Nutzer setzt selbst Wetten und dreht selbst am Rad. Dient dem Strategie-Entwurf und dem Test der Spiel-Logik.
+3. **Debug:** Das nächste Ergebnis wird fest vorgegeben (z. B. 31 statt Zufall). Nur für Testzwecke, im Export markiert. Sichtbar und wirksam nur mit dem Schalter „Debug-Funktionen anzeigen“ in den Einstellungen.
+4. **Optimierung (Optimizer):** Strategie- und Tischparameter werden automatisch variiert, um ein Ziel unter Bedingungen bestmöglich (und schlechtestmöglich) zu erreichen (siehe [OPTIMIERUNG.md](docs/OPTIMIERUNG.md)).
 
 ## Anforderungen
 - Statische Seite, lauffähig auf GitHub Pages, auf dem Handy bedienbar
@@ -52,7 +52,7 @@ Casinospiele im Schnelldurchlauf simulieren, um Einsatzstrategien anhand ihres E
   custom-example.js        Vorlage für eigene Strategien
 /export/
   csv.js
-/ui/                       Oberfläche (Simulation, Optimierung, Manuell, Strategie-Editor, Einstellungen)
+/ui/                       Oberfläche (Play, Simulator, Optimizer, Plan, Einstellungen)
 /tests/                    Tests für Node und Browser
 simulation.worker.js       Simulation im Hintergrund
 index.html                 Einstieg

@@ -6,6 +6,9 @@ export default {
     baseBet: 10,
     betType: 'rot',
   },
+  paramLabels: {
+    betType: 'Einfache Chance',
+  },
 
   init(ctx) {
     ctx.state.bet = ctx.params.baseBet;

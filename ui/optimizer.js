@@ -13,6 +13,8 @@ import {
   conditionValue, meetsCondition, rankCandidates, sensitivity, confirmationSeed, MAX_CANDIDATES,
 } from '../engine/optimizer.js';
 import { optimizationCsv, optimizationFileName, CSV_VERSION } from '../export/csv.js';
+import { setNavProgress, finishNavProgress } from './nav-progress.js';
+import { playEvent } from './sound.js';
 
 const KEY = 'optSettings';
 const EVEN_CHANCES = ['rot', 'schwarz', 'gerade', 'ungerade', 'manque', 'passe'];
@@ -104,16 +106,17 @@ function describeDims(strategy, base) {
   if (strategy) {
     const params = store.effectiveParams(strategy);
     const labels = strategy.paramLabels ?? {};
+    const helps = strategy.paramHelp ?? {};
     const options = strategy.paramOptions ?? {};
     for (const [k, v] of Object.entries(params)) {
       if (k === 'baseBet') continue;
       const key = `param.${k}`;
       const label = labels[k] ?? (k === 'betType' ? 'Wettart (betType)' : k);
-      if (Array.isArray(options[k])) dims.push({ key, label, group: 'strategy', kind: 'list', choices: options[k], current: v });
-      else if (typeof v === 'boolean') dims.push({ key, label, group: 'strategy', kind: 'list', choices: [true, false], current: v });
-      else if (k === 'betType' && typeof v === 'string') dims.push({ key, label, group: 'strategy', kind: 'list', choices: EVEN_CHANCES, current: v });
-      else if (typeof v === 'number') dims.push({ key, label, group: 'strategy', kind: 'number', current: v });
-      else dims.push({ key, label, group: 'strategy', kind: 'fixed', current: v });
+      if (Array.isArray(options[k])) dims.push({ key, label, group: 'strategy', kind: 'list', choices: options[k], current: v, help: helps[k] });
+      else if (typeof v === 'boolean') dims.push({ key, label, group: 'strategy', kind: 'list', choices: [true, false], current: v, help: helps[k] });
+      else if (k === 'betType' && typeof v === 'string') dims.push({ key, label, group: 'strategy', kind: 'list', choices: EVEN_CHANCES, current: v, help: helps[k] });
+      else if (typeof v === 'number') dims.push({ key, label, group: 'strategy', kind: 'number', current: v, help: helps[k] });
+      else dims.push({ key, label, group: 'strategy', kind: 'fixed', current: v, help: helps[k] });
     }
   }
   for (const [key, d] of Object.entries(CONFIG_DIMENSIONS)) {
@@ -169,13 +172,14 @@ function refreshBase() {
 
 function renderStrategySelect() {
   const select = $('#opt-strategy');
-  const items = store.list();
   if (!settings.strategyId || !store.get(settings.strategyId)) {
-    settings.strategyId = getSimulationSetup().strategyId ?? items[0]?.id ?? null;
+    settings.strategyId = getSimulationSetup().strategyId ?? store.selectable()[0]?.id ?? null;
   }
+  // Nur aktive Strategien (siehe Plan), dazu die gewählte.
+  const items = store.selectable(settings.strategyId);
   select.replaceChildren(...[['Mitgeliefert', items.filter((s) => s.builtin)], ['Eigene', items.filter((s) => !s.builtin)]]
     .filter(([, list]) => list.length)
-    .map(([label, list]) => h('optgroup', { label }, list.map((s) => h('option', { value: s.id, selected: s.id === settings.strategyId }, s.error ? `${s.name} (Fehler)` : s.name)))));
+    .map(([label, list]) => h('optgroup', { label }, list.map((s) => h('option', { value: s.id, selected: s.id === settings.strategyId }, store.optionLabel(s))))));
 }
 
 function rowCount(d) {
@@ -210,7 +214,7 @@ function renderRow(d) {
       type: 'button', 'aria-pressed': String(vary), disabled: d.kind === 'fixed', title: d.kind === 'fixed' ? 'Dieser Parameter lässt sich nicht variieren' : null, onclick: () => setVary(true),
     }, 'variieren'));
   const head = h('div', { class: 'space-head' },
-    h('span', { class: 'space-label' }, d.label, h('small', {}, `aktuell ${valueLabel(d.key, d.current)}`)),
+    h('span', { class: 'space-label', title: d.help || null }, d.label, h('small', {}, `aktuell ${valueLabel(d.key, d.current)}`)),
     seg);
   const row = h('div', { class: `space-row${vary ? ' varying' : ''}` }, head);
   if (vary && d.kind === 'number') {
@@ -414,8 +418,10 @@ function setRunning(on) {
   if (!on) renderSpace();
 }
 
-function progress(stage, done, total, startedAt) {
+/** Fortschritt einer Phase; `overall` (0 bis 1) über beide Phasen färbt „Optimizer“ in der Navigation. */
+function progress(stage, done, total, startedAt, overall = null) {
   const share = total ? done / total : 0;
+  if (overall !== null) setNavProgress('optimierung', overall);
   $('#opt-progress-bar').style.width = `${(share * 100).toFixed(1)}%`;
   const elapsed = Date.now() - startedAt;
   const eta = done > 0 && done < total ? ` · noch ca. ${duration((elapsed / done) * (total - done))}` : '';
@@ -491,19 +497,23 @@ async function start(event) {
   const size = settings.workers === 'auto' ? autoWorkers() : Number(settings.workers) || 1;
   const startedAt = Date.now();
   setRunning(true);
+  playEvent('start'); // im Klick: danach darf der Browser auch den Fertig-Sound spielen
   const pool = createPool(size, strategy.code);
   running = pool;
 
   // Phase 1: search with the same seed for all tries
   const todo = entries.filter((e) => !e.invalid);
+  // Gesamtfortschritt nach Läufen gewichtet; die Zahl der Bestätigungen ist vorher nur geschätzt.
+  const searchWeight = todo.length * settings.runs;
+  const confirmEstimate = settings.finalists > 0 ? Math.min(todo.length, 2 * settings.finalists + 1) * settings.confirmRuns : 0;
   let done = 0;
-  progress('Suche', 0, todo.length, startedAt);
+  progress('Suche', 0, todo.length, startedAt, 0);
   const ok = await pool.run(todo.map((e) => ({ id: e.index, config: e.config, metricOptions: settings.options })), (task, msg) => {
     const entry = entries[task.id];
     if (msg.type === 'evaluated') entry.metrics = msg.metrics;
     else entry.invalid = `Fehler: ${msg.error?.message ?? 'unbekannt'}`;
     done += 1;
-    progress('Suche', done, todo.length, startedAt);
+    progress('Suche', done, todo.length, startedAt, (done * settings.runs) / Math.max(1, searchWeight + confirmEstimate));
   });
   if (!ok) return;
 
@@ -523,19 +533,22 @@ async function start(event) {
   const confirmed = new Map();
   done = 0;
   if (confirmSet.length) {
-    progress('Bestätigung', 0, confirmSet.length, startedAt);
+    const totalWeight = searchWeight + confirmSet.length * settings.confirmRuns;
+    progress('Bestätigung', 0, confirmSet.length, startedAt, searchWeight / totalWeight);
     const ok2 = await pool.run(confirmSet.map((e) => ({
       id: e.index, config: { ...e.config, runs: settings.confirmRuns, seed: confirmSeed }, metricOptions: settings.options,
     })), (task, msg) => {
       if (msg.type === 'evaluated') confirmed.set(task.id, msg.metrics);
       done += 1;
-      progress('Bestätigung', done, confirmSet.length, startedAt);
+      progress('Bestätigung', done, confirmSet.length, startedAt, (searchWeight + done * settings.confirmRuns) / totalWeight);
     });
     if (!ok2) return;
   }
   pool.terminate();
   running = null;
   setRunning(false);
+  finishNavProgress('optimierung', { ok: true });
+  playEvent('done');
 
   for (const e of ranked) e.confirm = confirmed.get(e.index) ?? null;
   const dir = METRICS[goal].direction === 'max' ? -1 : 1;
@@ -578,6 +591,8 @@ function abort() {
   if (running) running.terminate();
   running = null;
   setRunning(false);
+  finishNavProgress('optimierung', { ok: false });
+  playEvent('abort');
   $('#opt-error').textContent = 'Optimierung abgebrochen.';
 }
 
@@ -598,7 +613,7 @@ function applyEntry(r, entry, simulate) {
   }
   goTo('simulation');
   if (simulate) startSimulationFromForm();
-  else toast('Einstellungen in die Simulation übernommen');
+  else toast('Einstellungen in den Simulator übernommen');
 }
 
 const KPI_KEYS = ['bustRate', 'meanSpins', 'meanPeak', 'meanFinal'];

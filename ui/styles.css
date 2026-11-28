@@ -24,6 +24,7 @@
   --chart-loss: #d0642a;
   --chart-profit: #2f6db5;
   --chart-even: #8a8f8c;
+  --gold: #9a6f00;
   --shadow: 0 1px 2px rgba(16, 24, 20, 0.06), 0 2px 8px rgba(16, 24, 20, 0.05);
   --radius: 12px;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
@@ -53,6 +54,7 @@
     --chart-loss: #dd7840;
     --chart-profit: #5b9bef;
     --chart-even: #7d857f;
+    --gold: #f2c14e;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
     color-scheme: dark;
   }
@@ -79,6 +81,7 @@
   --chart-loss: #dd7840;
   --chart-profit: #5b9bef;
   --chart-even: #7d857f;
+  --gold: #f2c14e;
   color-scheme: dark;
 }
 
@@ -770,3 +773,72 @@ table.data tr.hit td { background: color-mix(in srgb, var(--focus) 18%, transpar
 @media (pointer: coarse) {
   .code-editor .cm-foldGutter .cm-gutterElement { min-width: 24px; padding: 0 6px !important; text-align: center; }
 }
+
+/* Strategie-Parameter: kurze Beschriftung, Info-Knopf mit Erklärung */
+.param-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 0.9rem; font-weight: 500; }
+.param-field.check-field { justify-content: flex-end; }
+.param-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 22px; }
+.param-head > label { margin: 0; }
+.info-btn {
+  flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-2);
+  color: var(--muted); font: italic 700 0.75rem/1 Georgia, serif; cursor: pointer; display: inline-grid; place-items: center; padding: 0;
+}
+.info-btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.param-help { margin: 2px 0 0; font-size: 0.8rem; font-weight: 400; color: var(--muted); line-height: 1.4; }
+.clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.more-btn { font-size: 0.8rem; }
+
+/* Fortschritt in der Navigation: Beschriftung füllt sich von links gold */
+.tabs a .nav-label { --nav-base: var(--muted); }
+.tabs a:hover .nav-label { --nav-base: var(--text); }
+.tabs a[aria-current="page"] .nav-label { --nav-base: var(--accent); }
+.nav-label.progressing, .nav-label.done {
+  background-image: linear-gradient(90deg, var(--gold) 0 var(--p, 0%), var(--nav-base) var(--p, 0%) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+}
+@property --p { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+.nav-label.progressing { transition: --p 0.25s linear; }
+.nav-label.done { --p: 100%; animation: nav-done 2.6s ease-out; }
+@keyframes nav-done {
+  0% { filter: drop-shadow(0 0 0 transparent); }
+  20% { filter: drop-shadow(0 0 6px var(--gold)); }
+  100% { filter: drop-shadow(0 0 0 transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .nav-label.done { animation: none; } }
+
+/* Musik: mehrere Links, einer aktiv */
+.track-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.track-list li { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; background: var(--surface); }
+.track-list li.active { border-color: var(--accent); background: var(--accent-soft); }
+.track-list li.empty-item { border-style: dashed; color: var(--muted); font-size: 0.88rem; }
+.track-pick { flex: 1; min-width: 0; display: flex; flex-direction: row; align-items: center; gap: 10px; cursor: pointer; margin: 0; }
+.track-pick input { flex: none; width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+.track-text { display: flex; flex-direction: column; min-width: 0; }
+.track-text strong { font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track-text small { color: var(--muted); font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track-add { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 6px; margin-top: 6px; }
+@media (max-width: 520px) { .track-add { grid-template-columns: minmax(0, 1fr) auto; } .track-add input[type="url"] { grid-column: 1 / -1; } }
+
+/* Presets für Spiel und Tisch */
+.presets { display: grid; gap: 6px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px dashed var(--border); }
+.preset-row { display: flex; gap: 6px; align-items: center; }
+.preset-row select, .preset-row input { flex: 1; min-width: 0; }
+.presets .field-error:empty { display: none; }
+
+/* Ergebnis: Kacheln ein- und ausblenden */
+.kpi-tools { display: flex; justify-content: flex-end; margin: 4px 0 0; }
+.kpi-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 12px; margin: 6px 0 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.kpi-picker[hidden] { display: none; }
+.kpi-picker .check { margin: 0; font-size: 0.85rem; }
+.kpis .empty { grid-column: 1 / -1; margin: 0; }
+
+/* Spin-Tabelle (Simulator und Play) */
+.spin-table .bets-cell { min-width: 180px; font-size: 0.84rem; color: var(--muted); }
+
+/* Plan: Strategien aktiv/inaktiv */
+.select-list.strategy-toggles { grid-template-columns: minmax(0, 1fr); }
+.strategy-toggles li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.strategy-toggles li button { flex: 1; width: auto; min-width: 0; }
+.strategy-toggles li button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strategy-toggles li.inactive button > span, .strategy-toggles li.inactive button > small { opacity: 0.5; }
+#st-active-count { font-weight: 600; }

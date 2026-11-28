@@ -42,7 +42,7 @@ Details:
 | `forced_spins` | Anzahl vorgegebener Spins im Lauf |
 | `segments` | Anzahl Abschnitte: `1` = normal, `2` = einmal fortgesetzt usw. (siehe „Fortsetzen“ in [SIMULATION.md](SIMULATION.md)) |
 
-`manual` steht nur im manuellen Modus und bedeutet: vom Nutzer beendet bzw. beim Export noch offen. Die übrigen Werte entsprechen den Ende-Bedingungen in [SIMULATION.md](SIMULATION.md).
+`manual` steht nur in Play (manueller Modus) und bedeutet: vom Nutzer beendet bzw. beim Export noch offen. Die übrigen Werte entsprechen den Ende-Bedingungen in [SIMULATION.md](SIMULATION.md).
 
 ## Umfang bei Simulationen
 - Die Zusammenfassung enthält immer alle Läufe.

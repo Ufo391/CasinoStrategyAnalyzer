@@ -181,6 +181,12 @@ export function validateStrategyObject(value) {
       throw new StrategyError('"paramLabels" muss ein Objekt mit Texten sein, z. B. { betType: \'Wettart\' }.');
     }
   }
+  if (value.paramHelp !== undefined) {
+    const help = value.paramHelp;
+    if (!help || typeof help !== 'object' || Array.isArray(help) || !Object.values(help).every((v) => typeof v === 'string')) {
+      throw new StrategyError('"paramHelp" muss ein Objekt mit Texten sein, z. B. { betType: \'Auf welche Chance gesetzt wird.\' }.');
+    }
+  }
   if (value.paramOptions !== undefined) {
     const options = value.paramOptions;
     if (!options || typeof options !== 'object' || Array.isArray(options)
@@ -230,6 +236,7 @@ export function compileStrategy(code) {
       params: JSON.parse(JSON.stringify(sample.params ?? {})),
       description: typeof sample.description === 'string' ? sample.description : '',
       paramLabels: { ...(sample.paramLabels ?? {}) },
+      paramHelp: { ...(sample.paramHelp ?? {}) },
       paramOptions: JSON.parse(JSON.stringify(sample.paramOptions ?? {})),
     },
   };

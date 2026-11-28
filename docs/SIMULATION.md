@@ -1,5 +1,7 @@
 # Simulation
 
+Bereich **Simulator** im Menü (Adresse `#simulation`).
+
 ## Ablauf
 1. Konfiguration wählen: Spiel, Variante, Sonderregel, Strategie und ihre Parameter, Startkapital, Basiseinsatz, Tischlimit, Ende-Bedingung, Anzahl Läufe, Seed.
 2. Worker startet. Pro Lauf werden Spins ausgeführt, bis die Ende-Bedingung greift.
@@ -7,11 +9,15 @@
 4. Ergebnis wird ausgewertet und kann exportiert werden. Jede fertige Simulation landet in der Vergleichsliste.
 5. Läufe, die nicht pleite sind, lassen sich beliebig oft weiterspielen (siehe [Fortsetzen](#fortsetzen)).
 
-Welche Einstellungen für ein Ziel am besten oder schlechtesten funktionieren, sucht der Bereich **Optimierung** automatisch (siehe [OPTIMIERUNG.md](OPTIMIERUNG.md)). Er übernimmt die fixen Werte aus diesem Formular.
+Welche Einstellungen für ein Ziel am besten oder schlechtesten funktionieren, sucht der Bereich **Optimizer** automatisch (siehe [OPTIMIERUNG.md](OPTIMIERUNG.md)). Er übernimmt die fixen Werte aus diesem Formular.
 
 ## Aufbau der Oberfläche
-- **Formular** in aufklappbaren Abschnitten: Strategie, Spiel und Tisch, Lauf-Ende, Läufe und Seed, Erweitert (Debug und Verlauf aufzeichnen). Zugeklappt zeigt jeder Abschnitt eine Zusammenfassung, z. B. „Europäisch · La Partage · Start 1.000 · Basis 10 · Tisch 1–1.000“. Welche Abschnitte offen sind, merkt sich der Browser. Ist der Debug-Modus aktiv, zeigt „Erweitert“ einen roten Hinweis.
-- **Ergebnis** in Reitern: Übersicht (Kennzahlen und Ende-Gründe), Verteilung, Peaks & Drawdowns, Einzellauf, Export. Ein Reiter wird erst beim ersten Öffnen berechnet; der zuletzt gewählte bleibt ausgewählt.
+- **Formular** in aufklappbaren Abschnitten: Strategie, Spiel und Tisch, Lauf-Ende, Läufe und Seed, Erweitert (Debug und Verlauf aufzeichnen). Zugeklappt zeigt jeder Abschnitt eine Zusammenfassung, z. B. „Europäisch · La Partage · Start 1.000 · Basis 10 · Tisch 1–1.000“. Welche Abschnitte offen sind, merkt sich der Browser. „Erweitert“ erscheint nur, wenn in den Einstellungen „Debug-Funktionen anzeigen“ an ist (siehe [Debug-Modus](#debug-modus)).
+- **Strategie:** Die Auswahl zeigt nur aktive Strategien (Schalter im Bereich Plan, siehe [STRATEGIEN.md](STRATEGIEN.md#verwaltung-im-browser)). Parameter tragen kurze Beschriftungen; das „i“ daneben klappt eine Erklärung auf (`paramHelp` der Strategie). Lange Beschreibungen sind auf zwei Zeilen gekürzt, „mehr“ zeigt den ganzen Text.
+- **Presets für „Spiel und Tisch“:** Variante, Sonderregel, Startkapital, Basiseinsatz, Tischminimum und -maximum unter einem Namen speichern („Speichern“), über die Auswahl laden, „Löschen“ entfernt das gewählte Preset. Gleicher Name ersetzt ein Preset. Die Presets gelten auch in Play (dort ohne Basiseinsatz). Gespeichert unter `casino-sim:tablePresets`.
+- **Ergebnis** in Reitern: Übersicht (Kennzahlen und Ende-Gründe), Einzellauf, Peaks & Drawdowns, Verteilung, Export. Ein Reiter wird erst beim ersten Öffnen berechnet; der zuletzt gewählte bleibt ausgewählt.
+- **Kacheln der Übersicht** in dieser Reihenfolge: Ø Endkontostand, Median, Im Plus, Pleite-Quote, Nicht pleite, Bester Lauf, Schlechtester Lauf, Höchster Peak, Ø Höchststand, Ø max. Drawdown, Größter Drawdown, Ø Spins, Standardabweichung. Erst das Ergebnis, dann das Risiko, dann die Extreme, zuletzt Dauer und Streuung. „Kacheln anpassen“ blendet einzelne Kacheln ein und aus; die Auswahl bleibt gespeichert (`casino-sim:kpiHidden`).
+- **Fortschritt im Menü:** Während der Simulation füllt sich die Beschriftung „Simulator“ oben von links nach rechts gold (halb gold = halb fertig), auch wenn gerade ein anderer Bereich offen ist, etwa Play. Beim Überfahren steht der Prozentwert als Hinweis. Nach dem Abschluss leuchtet das Wort kurz ganz gold; bei Abbruch oder Fehler wird es sofort wieder normal. Start, Abbruch und Abschluss haben je einen Ton (siehe [EINSTELLUNGEN.md](EINSTELLUNGEN.md#soundeffekte)).
 - **Würfel neben „Simulation starten“:** setzt einen neuen zufälligen Seed, ohne den Abschnitt „Läufe und Seed“ aufzuklappen. Der Würfel im Abschnitt selbst bleibt.
 - **Vergleich** als aufklappbare Karte unter dem Ergebnis, mit Anzahl der Einträge.
 
@@ -74,7 +80,7 @@ Drei Zählungen über alle Läufe der Auswertung (Reiter „Peaks & Drawdowns“
 
 ## Einzellauf
 - Linien-Chart des Kontostands über alle Spins eines Laufs. Die Kopfzeile nennt Seed, Ende-Grund, Spins, Endkontostand, Peak, größten Drawdown und bei fortgesetzten Läufen die Zahl der Abschnitte.
-- **Spins seitenweise:** Unter dem Chart stehen alle Spins des Laufs mit Wetten, Gewinn und Kontostand, aufgeteilt in Seiten (50, 100, 300 oder 1.000 je Seite). « ‹ › » blättern, das Feld „Seite“ springt direkt, das Feld „Spin“ springt zur Seite mit diesem Spin und hebt ihn hervor. Spins ohne gespeicherten Verlauf werden für die gewünschte Seite im Hintergrund nachgespielt; der Lauf wird dafür nur bis zum Ende der Seite gerechnet.
+- **Spins seitenweise:** Unter dem Chart stehen alle Spins des Laufs in der Spaltenfolge Spin, Zahl, Gewinn, Kontostand, Wette, aufgeteilt in Seiten (50, 100, 300 oder 1.000 je Seite). « ‹ › » blättern, das Feld „Seite“ springt direkt, das Feld „Spin“ springt zur Seite mit diesem Spin und hebt ihn hervor. Spins ohne gespeicherten Verlauf werden für die gewünschte Seite im Hintergrund nachgespielt; der Lauf wird dafür nur bis zum Ende der Seite gerechnet.
 - **Reihenfolge:** Laufnummer, „Nicht pleite“ (nur Läufe, die noch Geld haben, nach Laufnummer) oder eine Rangliste: höchster Peak, höchster Endstand, niedrigster Endstand, größter Drawdown (€ oder %), meiste Spins. Bei Gleichstand kommt die kleinere Laufnummer zuerst. Ranglisten enthalten nur Läufe der Auswertung (ohne Debug-Läufe, außer sie sind eingeschlossen).
 - **Blätterleiste:** springt zum ersten (« ), vorherigen (‹), nächsten (›) oder letzten (») Eintrag der gewählten Reihenfolge und zeigt den Lauf sofort an. Dazwischen steht die Laufnummer bzw. der Platz zum direkten Eingeben. Pfeiltasten links/rechts blättern, wenn die Leiste den Fokus hat.
 - **Top-Liste:** Bei einer Rangliste stehen die ersten X Läufe (Standard 10, höchstens 100) mit ihrem Wert darunter; ein Klick zeigt den Lauf.
@@ -107,6 +113,7 @@ Jede fertige Simulation wird mit Strategie, Parametern, Einstellungen und Kennza
 Der Verlauf je Spin wird nur für die ersten Läufe gespeichert (Standard: 5 Läufe, höchstens 100.000 Spins). Die Zusammenfassung enthält immer alle Läufe. Wird ein aufgezeichneter Lauf fortgesetzt, wird sein Verlauf neu aufgezeichnet, solange die Grenze reicht. Details in [EXPORT.md](EXPORT.md).
 
 ## Debug-Modus
+- Nur verfügbar, wenn in den Einstellungen „Debug-Funktionen anzeigen“ eingeschaltet ist. Ist der Schalter aus, ist „Erweitert“ ausgeblendet und eine früher eingetragene Folge wird nicht angewendet, damit ausgeblendete Vorgaben kein Ergebnis verändern.
 - Ergebnisse lassen sich als Folge vorgeben, z. B. `31, 0, 00` (siehe [MANUELLES_SPIELEN.md](MANUELLES_SPIELEN.md)). Sie ersetzen die ersten Spins eines Laufs.
 - Geltung wählbar: nur Lauf 1 (Standard) oder jeder Lauf.
 - Läufe mit vorgegebenen Ergebnissen sind im Export markiert (`mode = debug`, `forced = true`) und fließen nicht in die Auswertung ein, es sei denn, „Debug-Läufe in die Statistik aufnehmen“ ist aktiviert.

@@ -105,15 +105,36 @@ function setStatus(result) {
 
 // ---------- list ----------
 
+/**
+ * Liste der Strategien. Der Schalter je Zeile setzt eine Strategie aktiv oder inaktiv (wie bei den
+ * Jetons): Nur aktive stehen im Simulator und im Optimizer zur Auswahl.
+ */
 function renderList() {
   const list = $('#st-list');
   list.textContent = '';
-  for (const item of store.list()) {
+  const items = store.list();
+  const activeCount = items.filter(store.isActive).length;
+  for (const item of items) {
+    const on = store.isActive(item);
     const button = h('button', {
       type: 'button', 'aria-current': String(item.id === selectedId), onclick: () => select(item.id),
     }, h('span', {}, item.name), h('small', {}, item.error ? 'Fehler' : item.builtin ? 'mitgeliefert' : 'eigene'));
-    list.append(h('li', {}, button));
+    const toggle = h('input', {
+      type: 'checkbox', role: 'switch', class: 'switch', 'aria-label': `${item.name} aktiv`,
+      title: on && activeCount === 1 ? 'Mindestens eine Strategie muss aktiv bleiben'
+        : (on ? 'Aktiv – steht im Simulator und Optimizer zur Auswahl' : 'Inaktiv – erscheint nicht in der Auswahl'),
+    });
+    toggle.checked = on;
+    toggle.addEventListener('change', () => {
+      const error = store.setActive(item.id, toggle.checked);
+      if (error) {
+        toggle.checked = !toggle.checked;
+        toast(error, 'error');
+      }
+    });
+    list.append(h('li', { class: on ? '' : 'inactive' }, button, toggle));
   }
+  $('#st-active-count').textContent = `${activeCount} von ${items.length} aktiv`;
 }
 
 function renderHeader() {

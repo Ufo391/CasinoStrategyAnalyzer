@@ -23,7 +23,10 @@ export default {
   },
   paramLabels: {
     kind: 'Wette',
-    field: 'Welches Dutzend / welche Kolonne',
+    field: 'Nummer',
+  },
+  paramHelp: {
+    field: 'Welches Dutzend bzw. welche Kolonne (1, 2 oder 3).',
   },
   paramOptions: {
     kind: ['dutzend', 'kolonne'],

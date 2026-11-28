@@ -19,7 +19,10 @@ export default {
     progression: 'keine',
   },
   paramLabels: {
-    progression: 'Progression nach Verlustrunde',
+    progression: 'Progression',
+  },
+  paramHelp: {
+    progression: 'Nach einer Verlustrunde: keine Änderung oder verdoppeln (bis Tischmaximum oder Guthaben nicht mehr reichen).',
   },
   paramOptions: {
     progression: ['keine', 'verdoppeln'],

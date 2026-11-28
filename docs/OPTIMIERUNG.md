@@ -5,9 +5,9 @@ Die Optimierung probiert Kombinationen von Strategie- und Tischparametern aus un
 Die Optimierung ändert nichts am Hausvorteil. Keine Kombination macht Roulette auf Dauer profitabel. Sie zeigt, wie stark Ziele wie Spieldauer, Peaks oder Pleite-Quote vom Zusammenspiel zwischen Tisch und Strategie abhängen.
 
 ## Ablauf
-Bereich **Optimierung** in der Navigation. Das Formular hat vier aufklappbare Abschnitte, jeder zeigt zugeklappt eine Zusammenfassung.
+Bereich **Optimizer** in der Navigation (Adresse `#optimierung`). Das Formular hat vier aufklappbare Abschnitte, jeder zeigt zugeklappt eine Zusammenfassung.
 
-1. **Grundlage:** Strategie wählen. Alle Werte, die fix bleiben, kommen aus dem Simulationsformular: Variante, Sonderregel, Startkapital, Basiseinsatz, Tischlimit, Lauf-Ende und Seed. Der Abschnitt zeigt sie an, der Link „Grundlage im Simulationsformular ändern“ springt dorthin.
+1. **Grundlage:** Strategie wählen (zur Auswahl stehen die aktiven Strategien, siehe [STRATEGIEN.md](STRATEGIEN.md#verwaltung-im-browser)). Alle Werte, die fix bleiben, kommen aus dem Simulationsformular: Variante, Sonderregel, Startkapital, Basiseinsatz, Tischlimit, Lauf-Ende und Seed. Der Abschnitt zeigt sie an, der Link „Grundlage im Simulationsformular ändern“ springt dorthin.
 2. **Was darf variieren:** Für jeden Parameter „fix“ oder „variieren“ wählen.
    - Strategie-Parameter: Zahlen mit von, bis und Schritt (höchstens 200 Werte je Parameter), Auswahllisten (z. B. Wettart, Platzierung) und Ja/Nein-Werte über Kontrollkästchen.
    - Tisch und Einsatz: Basiseinsatz, Tischminimum, Tischmaximum, Startkapital (je von/bis/Schritt), Variante und Sonderregel (Auswahl).
@@ -16,7 +16,7 @@ Bereich **Optimierung** in der Navigation. Das Formular hat vier aufklappbare Ab
 3. **Ziel:** ein Hauptziel (wird maximiert oder minimiert) und beliebig viele Bedingungen (Kennzahl mindestens bzw. höchstens Wert). Anteile werden in % eingegeben. Manche Kennzahlen haben eine Schwelle, die nur dann eingeblendet wird (z. B. „Großer Peak ab 50 % über Startkapital“).
 4. **Aufwand:** höchstens Versuche (Standard 60), Läufe je Versuch (200), wie viele beste und schlechteste Versuche bestätigt werden (je 5), Läufe zur Bestätigung (1.000), Anzahl paralleler Worker.
 
-„Optimierung starten“ zeigt einen Fortschritt mit Restzeit, „Abbrechen“ beendet sofort.
+„Optimierung starten“ zeigt einen Fortschritt mit Restzeit, „Abbrechen“ beendet sofort. Den Gesamtfortschritt (Suche und Bestätigung zusammen) zeigt auch die Beschriftung „Optimizer“ oben im Menü: Sie füllt sich von links nach rechts gold, sodass der Stand aus jedem Bereich sichtbar ist. Start, Abbruch und Abschluss haben je einen Ton (siehe [EINSTELLUNGEN.md](EINSTELLUNGEN.md#soundeffekte)). Die Erklärung eines Parameters aus der Strategie (`paramHelp`) erscheint beim Überfahren seines Namens.
 
 ## Kennzahlen
 Jede Kennzahl kann Hauptziel oder Bedingung sein. Schwellen für Peak und Endkontostand sind feste Beträge in €; variiert das Startkapital, bleibt die Schwelle gleich. Sie wird über alle Läufe eines Versuchs berechnet (Läufe mit vorgegebenen Debug-Ergebnissen gibt es in der Optimierung nicht).

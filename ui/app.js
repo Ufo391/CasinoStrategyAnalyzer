@@ -7,7 +7,7 @@ import { initSettings } from './settings.js';
 import { initOptimizer } from './optimizer.js';
 import { toast } from './dom.js';
 
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.5.0';
 const TABS = ['simulation', 'optimierung', 'manuell', 'strategien', 'einstellungen', 'hilfe'];
 
 function currentTab() {
@@ -73,7 +73,7 @@ async function main() {
     useInSimulation: (id) => {
       selectStrategy(id);
       goTo('simulation');
-      toast('Strategie für die Simulation ausgewählt');
+      toast('Strategie im Simulator ausgewählt');
     },
   });
 }

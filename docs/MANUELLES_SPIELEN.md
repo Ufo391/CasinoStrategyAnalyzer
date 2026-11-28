@@ -2,12 +2,16 @@
 
 Zwei Funktionen für die Entwicklung: selbst spielen, um Strategien zu erarbeiten, und Ergebnisse gezielt vorgeben, um die Spiel-Logik zu prüfen.
 
-## Manueller Modus
-- Der Nutzer wählt Variante (0 oder 0/00), Sonderregel, Startkapital, Tischlimit und optional einen Seed (Bereich „Tisch-Einstellungen“). Eine neue Session übernimmt die Werte.
+## Manueller Modus (Play)
+Bereich **Play** im Menü (Adresse `#manuell`), ganz links. Oben stehen die Tischeinstellungen, darunter die Karte „Let's Play“ mit dem Tisch.
+
+- Der Nutzer wählt Variante (0 oder 0/00), Sonderregel, Startkapital, Tischlimit und optional einen Seed (Karte „Tischeinstellungen“). Eine neue Session übernimmt die Werte. Gespeicherte Presets aus „Spiel und Tisch“ lassen sich dort laden und neue anlegen (gemeinsam mit dem Simulator, siehe [SIMULATION.md](SIMULATION.md#aufbau-der-oberfläche)); der Basiseinsatz eines Presets wird in Play nicht gebraucht.
 - Wetten werden über eine Tischansicht gesetzt, mit allen Wettarten aus [SPIELE.md](SPIELE.md). Der Tisch steht hochkant, damit er auch auf dem Handy passt.
 - Mehrere Wetten pro Spin sind möglich. Wiederholtes Tippen auf dieselbe Stelle erhöht den Einsatz.
 - Nach dem Drehen werden Auszahlungen und Kontostand angezeigt.
 - Der Verlauf wird mitgeschrieben, als Chart des Kontostands angezeigt und kann als CSV exportiert werden (siehe [EXPORT.md](EXPORT.md)).
+- **Spins:** Unter dem Chart stehen alle Spins der Session in derselben Tabelle wie im Einzellauf des Simulators: Spin, Zahl, Gewinn, Kontostand, Wette, seitenweise (50 bis 1.000 je Seite) mit Sprung zu einem Spin. Nach jedem Spin springt sie auf die letzte Seite und hebt den neuesten Spin hervor.
+- Läuft im Hintergrund eine Simulation oder Optimierung, zeigt die goldene Füllung der Beschriftung „Simulator“ bzw. „Optimizer“ oben den Fortschritt, ohne Play zu verlassen.
 - Soundeffekte: ein kurzes Klacken beim Setzen eines Jetons, ein weiches Wusch beim Entfernen (auch Mülleimer, Rückgängig, × in der Liste). Nach jedem Spin aufsteigend bei Gewinn (Summe des Spins im Plus), absteigend bei Verlust, still bei ±0. Lautstärke, An/Aus und Musik stehen nur in den Einstellungen (siehe [EINSTELLUNGEN.md](EINSTELLUNGEN.md)).
 - Der Nutzer kann die Session jederzeit beenden. Fällt das verfügbare Guthaben unter das Tischminimum, endet die Session automatisch (Pleite).
 - Die Session bleibt beim Neuladen der Seite erhalten.
@@ -42,6 +46,7 @@ Zwei Funktionen für die Entwicklung: selbst spielen, um Strategien zu erarbeite
 - Prüfen, ob Auszahlungen und Feldzuordnung dem echten Tisch entsprechen.
 
 ## Debug-Modus: festes Ergebnis
+- Nur sichtbar, wenn in den Einstellungen „Debug-Funktionen anzeigen“ eingeschaltet ist (Standard: aus). Wird der Schalter ausgeschaltet, leert Play die Warteschlange, damit keine verborgene Vorgabe den nächsten Spin bestimmt.
 - Vor dem nächsten Spin lässt sich ein Ergebnis festlegen, z. B. `31`.
 - Das Ergebnis gilt nur für diesen einen Spin. Danach kehrt der Zufall zurück.
 - Mehrere Ergebnisse lassen sich in eine Warteschlange legen, z. B. `[31, 0, 00]`. Einzelne Einträge lassen sich wieder entfernen.

@@ -172,7 +172,9 @@ export function clear() {
 
 /** Restores the link. Music resumes on the first click, because browsers block sound before that. */
 export function initMusic() {
-  source = parseYouTubeUrl(settings.get().musicUrl);
+  const st = settings.get();
+  const active = st.musicTracks.find((t) => t.id === st.musicActive);
+  source = parseYouTubeUrl(active ? active.url : st.musicUrl);
   emit({ state: 'idle' });
   const s = settings.get();
   if (source && s.musicResume && s.musicWasPlaying) {

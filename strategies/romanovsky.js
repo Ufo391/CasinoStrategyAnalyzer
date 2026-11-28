@@ -26,7 +26,10 @@ export default {
     dozens: '1+2',
   },
   paramLabels: {
-    dozens: 'Dutzende (Corner im dritten)',
+    dozens: 'Dutzende',
+  },
+  paramHelp: {
+    dozens: 'Die zwei Dutzende mit je 3 Einheiten. Die zwei Corner (je 1 Einheit) liegen im dritten Dutzend.',
   },
   paramOptions: {
     dozens: ['1+2', '1+3', '2+3'],

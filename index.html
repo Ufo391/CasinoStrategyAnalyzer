@@ -18,10 +18,10 @@
       <span>Casino-Simulator</span>
     </a>
     <nav class="tabs" aria-label="Bereiche">
-      <a href="#simulation" data-tab="simulation">Simulation</a>
-      <a href="#optimierung" data-tab="optimierung">Optimierung</a>
-      <a href="#manuell" data-tab="manuell">Manuell</a>
-      <a href="#strategien" data-tab="strategien">Strategien</a>
+      <a href="#manuell" data-tab="manuell"><span class="nav-label">Play</span></a>
+      <a href="#simulation" data-tab="simulation" id="nav-simulation"><span class="nav-label">Simulator</span></a>
+      <a href="#optimierung" data-tab="optimierung" id="nav-optimierung"><span class="nav-label">Optimizer</span></a>
+      <a href="#strategien" data-tab="strategien"><span class="nav-label">Plan</span></a>
     </nav>
     <div class="header-actions">
       <a class="icon-btn" href="#hilfe" data-tab="hilfe" aria-label="Hilfe" title="Hilfe">
@@ -44,7 +44,7 @@
   <section id="tab-simulation" class="tab-panel" aria-labelledby="sim-heading">
     <div class="layout-sim">
       <form id="sim-form" class="card form" novalidate>
-        <h2 id="sim-heading">Simulation</h2>
+        <h2 id="sim-heading">Simulator</h2>
 
         <details class="form-section" data-section="strategy" open>
           <summary><span class="section-title">Strategie</span><span class="section-summary" id="sum-strategy"></span></summary>
@@ -63,6 +63,7 @@
         <details class="form-section" data-section="table">
           <summary><span class="section-title">Spiel und Tisch</span><span class="section-summary" id="sum-table"></span></summary>
           <div class="section-body">
+            <div id="sim-presets"></div>
             <div class="grid2">
               <label>Variante
                 <select id="sim-variant">
@@ -202,7 +203,7 @@
   <section id="tab-optimierung" class="tab-panel" hidden aria-labelledby="opt-heading">
     <div class="layout-sim">
       <form id="opt-form" class="card form" novalidate>
-        <h2 id="opt-heading">Optimierung</h2>
+        <h2 id="opt-heading">Optimizer</h2>
         <p class="hint">Probiert Kombinationen von Strategie- und Tischparametern aus und zeigt, unter welchen Bedingungen ein Ziel am besten und am schlechtesten erreicht wird.</p>
         <details class="form-section" data-section="opt-base" open>
           <summary><span class="section-title">Grundlage</span><span class="section-summary" id="sum-opt-base"></span></summary>
@@ -272,9 +273,36 @@
   <section id="tab-manuell" class="tab-panel" hidden aria-labelledby="m-heading">
     <div class="layout-manual">
       <div class="manual-main">
+        <details class="card" id="m-settings">
+          <summary>Tisch-Einstellungen (neue Session)</summary>
+          <div id="m-presets"></div>
+          <div class="grid2">
+            <label>Variante
+              <select id="m-variant">
+                <option value="european">Europäisch (0)</option>
+                <option value="american">Amerikanisch (0/00)</option>
+              </select>
+            </label>
+            <label>Sonderregel
+              <select id="m-rule">
+                <option value="none">keine</option>
+                <option value="la_partage">La Partage</option>
+                <option value="en_prison">En Prison</option>
+              </select>
+            </label>
+            <label>Startkapital <input id="m-start" type="number" min="0" step="any" value="1000" inputmode="decimal"></label>
+            <label>Seed <input id="m-seed" type="text" inputmode="numeric" placeholder="leer = zufällig" autocomplete="off"></label>
+            <label>Tischminimum <input id="m-min" type="number" min="0.01" step="any" value="1" inputmode="decimal"></label>
+            <label>Tischmaximum <input id="m-max" type="number" min="0.01" step="any" value="1000" inputmode="decimal"></label>
+          </div>
+          <p class="field-error" id="m-settings-error"></p>
+          <div class="actions">
+            <button type="button" class="btn primary" id="m-new">Neue Session starten</button>
+          </div>
+        </details>
         <div class="card manual-board">
           <div class="card-head">
-            <h2 id="m-heading">Manuell spielen</h2>
+            <h2 id="m-heading">Let's Play</h2>
             <span class="badge" id="m-variant-badge"></span>
           </div>
           <div class="stats-row">
@@ -353,40 +381,13 @@
           <div class="history-strip" id="m-history"></div>
           <h4>Kontostand</h4>
           <div id="m-chart"></div>
-          <h4>Spins</h4>
-          <div class="table-scroll"><table class="data" id="m-log"></table></div>
+          <div id="m-spins-table"></div>
           <div class="actions">
             <button type="button" class="btn" id="m-end">Session beenden</button>
           </div>
           <div id="m-summary"></div>
         </div>
 
-        <details class="card" id="m-settings">
-          <summary>Tisch-Einstellungen (neue Session)</summary>
-          <div class="grid2">
-            <label>Variante
-              <select id="m-variant">
-                <option value="european">Europäisch (0)</option>
-                <option value="american">Amerikanisch (0/00)</option>
-              </select>
-            </label>
-            <label>Sonderregel
-              <select id="m-rule">
-                <option value="none">keine</option>
-                <option value="la_partage">La Partage</option>
-                <option value="en_prison">En Prison</option>
-              </select>
-            </label>
-            <label>Startkapital <input id="m-start" type="number" min="0" step="any" value="1000" inputmode="decimal"></label>
-            <label>Seed <input id="m-seed" type="text" inputmode="numeric" placeholder="leer = zufällig" autocomplete="off"></label>
-            <label>Tischminimum <input id="m-min" type="number" min="0.01" step="any" value="1" inputmode="decimal"></label>
-            <label>Tischmaximum <input id="m-max" type="number" min="0.01" step="any" value="1000" inputmode="decimal"></label>
-          </div>
-          <p class="field-error" id="m-settings-error"></p>
-          <div class="actions">
-            <button type="button" class="btn primary" id="m-new">Neue Session starten</button>
-          </div>
-        </details>
       </div>
     </div>
   </section>
@@ -396,7 +397,8 @@
     <div class="layout-editor">
       <aside class="card strategy-list">
         <h2 id="st-heading">Strategien</h2>
-        <ul id="st-list" class="select-list"></ul>
+        <p class="hint">Der Schalter setzt eine Strategie aktiv oder inaktiv. Nur aktive stehen im Simulator und im Optimizer zur Auswahl. <span id="st-active-count"></span></p>
+        <ul id="st-list" class="select-list strategy-toggles"></ul>
         <div class="actions">
           <button type="button" class="btn" id="st-new">Neu aus Vorlage</button>
           <label class="btn" for="st-upload">Hochladen</label>
@@ -424,7 +426,7 @@
         <div class="actions">
           <button type="button" class="btn" id="st-check">Prüfen</button>
           <button type="button" class="btn primary" id="st-save">Speichern</button>
-          <button type="button" class="btn" id="st-use">In Simulation verwenden</button>
+          <button type="button" class="btn" id="st-use">Im Simulator verwenden</button>
           <button type="button" class="btn" id="st-download-js">Download .js</button>
           <button type="button" class="btn" id="st-download-json">Download .json</button>
           <button type="button" class="btn danger" id="st-delete">Löschen</button>
@@ -442,15 +444,16 @@
     <div class="settings-grid">
       <div class="card">
         <h2 id="set-heading">Musik im Hintergrund</h2>
-        <p class="hint">YouTube-Link eines Videos oder einer Playlist. Die Musik läuft in allen Bereichen weiter. Das Notensymbol oben schaltet sie an und aus.</p>
-        <label>YouTube-Link
-          <input id="set-music-url" type="url" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…">
-        </label>
+        <p class="hint">Mehrere YouTube-Links speichern, einer ist aktiv. Antippen wechselt sofort das Lied. Die Musik läuft in allen Bereichen weiter, das Notensymbol oben schaltet sie an und aus.</p>
+        <ul class="track-list" id="set-music-tracks"></ul>
+        <form class="track-add" id="set-music-add">
+          <input id="set-music-url" type="url" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…" aria-label="YouTube-Link">
+          <input id="set-music-name" type="text" autocomplete="off" placeholder="Name (optional)" aria-label="Name des Titels">
+          <button type="submit" class="btn">Hinzufügen</button>
+        </form>
         <p class="field-error" id="set-music-error"></p>
         <div class="actions">
-          <button type="button" class="btn primary" id="set-music-apply">Übernehmen und abspielen</button>
-          <button type="button" class="btn" id="set-music-toggle">Abspielen</button>
-          <button type="button" class="btn danger" id="set-music-clear">Entfernen</button>
+          <button type="button" class="btn primary" id="set-music-toggle">Abspielen</button>
         </div>
         <p class="meta-line" id="set-music-status"></p>
         <p class="hint" id="set-music-hint"></p>
@@ -471,7 +474,7 @@
 
       <div class="card">
         <h2>Soundeffekte</h2>
-        <label class="check"><input type="checkbox" id="set-sound-enabled" data-sound-enabled> Soundeffekte im manuellen Modus</label>
+        <label class="check"><input type="checkbox" id="set-sound-enabled" data-sound-enabled> Soundeffekte</label>
         <label for="set-sound-volume">Lautstärke Soundeffekte</label>
         <div class="volume" data-volume-row="sound"><input type="range" id="set-sound-volume" min="0" max="100" step="1" data-volume="sound"><output for="set-sound-volume" data-volume-out="sound"></output></div>
         <p class="hint">Beim Loslassen des Reglers ertönt eine Hörprobe.</p>
@@ -481,12 +484,17 @@
           <button type="button" class="btn" id="set-sound-win">Gewinn</button>
           <button type="button" class="btn" id="set-sound-loss">Verlust</button>
         </div>
-        <p class="hint">Die Tasten spielen den jeweiligen Sound. Gewinn heißt: Der Spin bringt insgesamt ein Plus, Verlust ein Minus, bei ±0 (z. B. En Prison) bleibt es still.</p>
+        <div class="actions">
+          <button type="button" class="btn" id="set-sound-start">Start</button>
+          <button type="button" class="btn" id="set-sound-abort">Abbruch</button>
+          <button type="button" class="btn" id="set-sound-done">Fertig</button>
+        </div>
+        <p class="hint">Die Tasten spielen den jeweiligen Sound. Gewinn und Verlust gelten für Play: Der Spin bringt insgesamt ein Plus bzw. ein Minus, bei ±0 (z. B. En Prison) bleibt es still. Start, Abbruch und Fertig gelten für Simulator und Optimizer; Abbruch klingt auch bei einem Fehler.</p>
       </div>
 
       <div class="card">
         <h2>Jetons</h2>
-        <p class="hint">Aktive Jetons stehen im manuellen Modus zur Auswahl. Eigene Jetons lassen sich löschen, die Standard-Jetons nur abschalten. Mindestens ein Jeton bleibt aktiv.</p>
+        <p class="hint">Aktive Jetons stehen in Play zur Auswahl. Eigene Jetons lassen sich löschen, die Standard-Jetons nur abschalten. Mindestens ein Jeton bleibt aktiv.</p>
         <ul class="chip-editor" id="set-chips"></ul>
         <form class="chip-add" id="set-chip-add">
           <input type="number" id="set-chip-value" min="0.01" step="any" inputmode="decimal" placeholder="Wert, z. B. 50" aria-label="Wert des neuen Jetons">
@@ -494,6 +502,12 @@
         </form>
         <p class="field-error" id="set-chip-error"></p>
         <p class="hint">Neue Jetons bekommen zufällig eine typische Casino-Farbe, bevorzugt eine, die noch frei ist.</p>
+      </div>
+
+      <div class="card">
+        <h2>Debug</h2>
+        <label class="check"><input type="checkbox" id="set-debug-enabled"> Debug-Funktionen anzeigen</label>
+        <p class="hint">Zeigt im Simulator den Abschnitt „Erweitert“ (Ergebnisse vorgeben, Verlauf aufzeichnen) und in Play „Debug: nächstes Ergebnis festlegen“. Ausgeschaltet werden vorgegebene Ergebnisse nicht angewandt und vorgemerkte in Play verworfen.</p>
       </div>
 
       <div class="card">
@@ -508,15 +522,18 @@
   <section id="tab-hilfe" class="tab-panel" hidden aria-labelledby="help-heading">
     <div class="card prose">
       <h2 id="help-heading">Hilfe</h2>
-      <h3>Simulation</h3>
+      <h3>Simulator</h3>
       <p>Eine Strategie spielt automatisch viele Läufe im Schnelldurchlauf. Jeder Lauf beginnt mit dem Startkapital und endet bei der ersten erfüllten Ende-Bedingung. Die Auswertung zeigt Endkontostände, Pleite-Quote, Drawdown und die Verteilung der Endkontostände: Jeder Balken zählt, wie viele Läufe mit diesem Kontostand (bzw. in diesem Bereich) endeten. Orange liegt unter dem Startkapital, blau darüber. Gibt es nur wenige verschiedene Endstände, etwa nur 0 oder das Zielkapital, steht für jeden Wert ein eigener Balken. Der Seed macht jede Session reproduzierbar: gleicher Seed, gleiche Einstellungen und gleiche Strategie ergeben exakt dasselbe Ergebnis.</p>
+      <p>Das „i“ neben einem Strategie-Parameter klappt eine Erklärung auf; lange Beschreibungen öffnet „mehr“. Unter „Spiel und Tisch“ lassen sich Variante, Sonderregel, Startkapital, Basiseinsatz und Tischlimit als Preset unter einem Namen speichern und mit einem Griff wieder laden. Die Presets gelten auch in Play.</p>
+      <h3>Fortschritt im Menü</h3>
+      <p>Während eine Simulation oder Optimierung läuft, füllt sich die Beschriftung „Simulator“ bzw. „Optimizer“ oben von links nach rechts mit Gold: halb gold heißt halb fertig. So ist der Stand auch beim Spielen in Play zu sehen. Am Ende leuchtet das Wort kurz ganz gold. Start, Abbruch und Abschluss haben je einen eigenen Ton (abschaltbar in den Einstellungen).</p>
       <h3>Aufbau</h3>
-      <p>Die Formulare sind in aufklappbare Abschnitte geteilt. Zugeklappt zeigt jeder Abschnitt in einer Zeile, was eingestellt ist. Ergebnisse stehen in Reitern (z. B. Übersicht, Verteilung, Einzellauf, Export), damit nicht alles gleichzeitig auf dem Bildschirm ist.</p>
-      <h3>Optimierung</h3>
+      <p>Die Formulare sind in aufklappbare Abschnitte geteilt. Zugeklappt zeigt jeder Abschnitt in einer Zeile, was eingestellt ist. Ergebnisse stehen in Reitern (Übersicht, Einzellauf, Peaks &amp; Drawdowns, Verteilung, Export), damit nicht alles gleichzeitig auf dem Bildschirm ist. In der Übersicht blendet „Kacheln anpassen“ einzelne Kennzahlen ein und aus; die Auswahl bleibt gespeichert.</p>
+      <h3>Optimizer</h3>
       <p>Probiert Kombinationen von Strategie- und Tischparametern aus und zeigt, unter welchen Bedingungen ein Ziel am besten und am schlechtesten erreicht wird. Für jeden Parameter wählst du „fix“ (Wert aus dem Simulationsformular) oder „variieren“ (Bereich von–bis mit Schritt bzw. Auswahl). Dazu ein Hauptziel, z. B. „Anteil Läufe mit mindestens N Spins“ oder „Anteil Läufe mit großem Peak“, und beliebig viele Bedingungen, z. B. „Pleite-Quote höchstens 30 %“.</p>
       <p>Alle Versuche spielen mit denselben Kugelfolgen, damit Unterschiede von den Parametern kommen und nicht vom Zufall. Die besten und schlechtesten Versuche werden danach mit einem neuen Seed und mehr Läufen nachgerechnet: Liegt die Bestätigung weit unter der Suche, war der Platz eher Glück. „Einfluss“ zeigt, welcher Parameter am stärksten wirkt. „Übernehmen“ bzw. „Simulieren“ lädt einen Versuch in die Simulation.</p>
-      <h3>Manuell</h3>
-      <p>Jeton in der Leiste unter dem Tisch wählen und auf den Tisch tippen. Der Schalter mit dem Minus (grau = aus, farbig = an) lässt Tippen Jetons wieder wegnehmen, der Mülleimer nimmt alle Einsätze vom Tisch. Jetons anlegen, löschen und aktiv/inaktiv schalten geht in den Einstellungen (Zahnrad). Die Mitte einer Zahl ist Plein, die Linie zwischen zwei Zahlen ein Split, die Kreuzung von vier Zahlen ein Corner. Am rechten Rand liegen Street (Mitte der Reihe) und Sixline (Linie zwischen zwei Reihen). An der Linie zur Null liegen die Null-Wetten (Split, Trio, First Four bzw. Basket am rechten Rand). Am Computer zeigt das Überfahren mit der Maus, welche Zahlen eine Wette abdeckt.</p>
+      <h3>Play</h3>
+      <p>Oben stehen die Tischeinstellungen (auch als Preset ladbar), darunter „Let's Play“ mit dem Tisch. Jeton in der Leiste unter dem Tisch wählen und auf den Tisch tippen. Der Schalter mit dem Minus (grau = aus, farbig = an) lässt Tippen Jetons wieder wegnehmen, der Mülleimer nimmt alle Einsätze vom Tisch. Jetons anlegen, löschen und aktiv/inaktiv schalten geht in den Einstellungen (Zahnrad). Die Mitte einer Zahl ist Plein, die Linie zwischen zwei Zahlen ein Split, die Kreuzung von vier Zahlen ein Corner. Am rechten Rand liegen Street (Mitte der Reihe) und Sixline (Linie zwischen zwei Reihen). An der Linie zur Null liegen die Null-Wetten (Split, Trio, First Four bzw. Basket am rechten Rand). Am Computer zeigt das Überfahren mit der Maus, welche Zahlen eine Wette abdeckt. Unter dem Verlauf stehen alle Spins der Session in derselben Tabelle wie im Simulator (Spin, Zahl, Gewinn, Kontostand, Wette), seitenweise; nach jedem Spin springt sie zum neuesten.</p>
       <h3>Einzellauf</h3>
       <p>Unter dem Ergebnis einer Simulation zeigt „Einzellauf“ den Kontostand eines Laufs über alle Spins. Die Linie beginnt beim Startkapital; die waagerechte Linie „Start“ zeigt, wann der Lauf im Plus oder Minus war. Mit der Maus (oder den Pfeiltasten) zeigt der Chart jeden Spin.</p>
       <p>Unter dem Chart stehen alle Spins des Laufs, seitenweise (50 bis 1.000 je Seite); „Spin“ springt direkt zu einem Spin.</p>
@@ -528,11 +545,11 @@
       <h3>Vergleich: Laden</h3>
       <p>Jede Simulation wird mit Einstellungen, Strategie-Code und Ergebnis im Browser gespeichert. „Laden“ im Vergleich zeigt sie wieder an, mit allen Charts und Auswertungen, und erlaubt weiteres Fortsetzen. „Übernehmen“ setzt nur die Einstellungen ins Formular. Der Würfel neben „Simulation starten“ setzt einen neuen Seed.</p>
       <h3>Einstellungen</h3>
-      <p>Über das Zahnrad oben: YouTube-Link für Hintergrundmusik, Lautstärke von Musik und Soundeffekten, Soundeffekte an/aus und die Jetons für den manuellen Modus. Das Notensymbol oben schaltet die Musik an und aus.</p>
+      <p>Über das Zahnrad oben: mehrere YouTube-Links für Hintergrundmusik (einer ist aktiv, ein Tipp wechselt), Lautstärke von Musik und Soundeffekten, Soundeffekte an/aus mit Hörproben, die Jetons für Play und der Schalter für die Debug-Funktionen. Das Notensymbol oben schaltet die Musik an und aus.</p>
       <h3>Debug</h3>
-      <p>Im Debug-Bereich lässt sich das nächste Ergebnis festlegen, z. B. <code>31</code>, oder eine Folge wie <code>31, 0, 00</code>. Jeder Wert gilt für genau einen Spin. Solche Spins sind deutlich markiert und im Export gekennzeichnet.</p>
-      <h3>Strategien</h3>
-      <p>Der Editor hebt den Code farbig hervor wie VS Code; der Pfeil neben der Zeilennummer klappt Funktionen und Blöcke ein und aus, Strg+F sucht, Strg+/ kommentiert aus. Strategien sind kleine JavaScript-Objekte mit <code>name</code> und <code>nextBets(ctx)</code>. Die Vorlage „Eigene Strategie (Vorlage)“ zeigt alle Felder. Eigene Strategien lassen sich speichern, als <code>.js</code> oder <code>.json</code> herunterladen und wieder hochladen.</p>
+      <p>Debug-Funktionen sind nur sichtbar, wenn in den Einstellungen „Debug-Funktionen anzeigen“ eingeschaltet ist. Sind sie aus, wirken auch früher eingetragene Vorgaben nicht. Im Debug-Bereich (Simulator: „Erweitert“, Play: „Debug“) lässt sich das nächste Ergebnis festlegen, z. B. <code>31</code>, oder eine Folge wie <code>31, 0, 00</code>. Jeder Wert gilt für genau einen Spin. Solche Spins sind deutlich markiert und im Export gekennzeichnet.</p>
+      <h3>Plan (Strategien)</h3>
+      <p>Der Schalter neben jeder Strategie setzt sie aktiv oder inaktiv. Nur aktive Strategien stehen im Simulator und im Optimizer zur Auswahl; mindestens eine bleibt aktiv. Eine bereits gewählte inaktive Strategie bleibt mit dem Zusatz „(inaktiv)“ stehen, bis eine andere gewählt wird. Der Editor hebt den Code farbig hervor wie VS Code; der Pfeil neben der Zeilennummer klappt Funktionen und Blöcke ein und aus, Strg+F sucht, Strg+/ kommentiert aus. Strategien sind kleine JavaScript-Objekte mit <code>name</code> und <code>nextBets(ctx)</code>. Die Vorlage „Eigene Strategie (Vorlage)“ zeigt alle Felder. Eigene Strategien lassen sich speichern, als <code>.js</code> oder <code>.json</code> herunterladen und wieder hochladen.</p>
       <h3>Export</h3>
       <p>Der CSV-Export ist Standard-CSV (Komma, Punkt, UTF-8) mit einer Zeile pro Wette im Verlauf und einer Zeile pro Lauf in der Zusammenfassung. Die Optimierung exportiert eine Zeile pro Versuch. Das Format ist in der Dokumentation beschrieben.</p>
       <h3>Mehr</h3>

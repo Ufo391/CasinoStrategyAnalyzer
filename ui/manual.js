@@ -12,13 +12,15 @@ import { historyCsv, summaryCsv, csvFileName } from '../export/csv.js';
 import { VARIANT_LABELS, RULE_LABELS } from './simulation.js';
 import { createBankrollChart } from './linechart.js';
 import * as sound from './sound.js';
+import * as appSettings from './settings-store.js';
+import { createPresetControl } from './table-presets.js';
+import { createSpinPager } from './spin-table.js';
 import { chipForAmount, isLightColor } from './chips.js';
 import * as chipStore from './chip-store.js';
 import { createChipPicker } from './chip-picker.js';
 
 const STATE_KEY = 'manualSession';
 const CHIP_KEY = 'manualChip';
-const LOG_ROWS = 200;
 
 let state = null; // persisted inputs
 let game = null;
@@ -30,6 +32,8 @@ let chip = 10;
 let picker = null;
 let removeMode = false;
 let chart = null;
+let spinPager = null;
+let shownSpins = -1; // Anzahl Spins, die die Tabelle zuletzt gezeigt hat
 
 function defaultSettings() {
   return { variant: 'european', rule: 'none', startBankroll: 1000, min: 1, max: 1000, seed: randomSeed() };
@@ -62,6 +66,7 @@ function rebuild() {
     game, rng: createRng(s.seed), startBankroll: s.startBankroll, limits: { min: s.min, max: s.max }, forced: createForcedQueue(),
   });
   records = [];
+  shownSpins = -1;
   for (const entry of state.played) {
     if (entry.forcedValue !== null && entry.forcedValue !== undefined) session.forced.push(entry.forcedValue);
     records.push(session.play(entry.bets));
@@ -377,20 +382,10 @@ function render() {
     forced: records.map((r) => (r.forced ? 1 : 0)),
   });
 
-  const log = $('#m-log');
-  log.textContent = '';
-  if (records.length > 0) {
-    log.append(h('thead', {}, h('tr', {}, h('th', { class: 'num' }, 'Spin'), h('th', {}, 'Zahl'), h('th', {}, 'Wetten'), h('th', { class: 'num' }, 'Gewinn'), h('th', { class: 'num' }, 'Kontostand'))));
-    const body = h('tbody');
-    for (const r of records.slice(-LOG_ROWS).reverse()) {
-      body.append(h('tr', { class: r.forced ? 'forced' : '' },
-        h('td', { class: 'num' }, int(r.spin)),
-        h('td', {}, h('span', { class: `num-chip ${colorClass(r.color)}${r.forced ? ' forced' : ''}` }, String(r.number))),
-        h('td', {}, r.bets.length ? r.bets.map((o) => `${game.describeBet(o.bet)}: ${money(o.bet.amount)}`).join(', ') : '–'),
-        h('td', { class: `num ${r.payout > 0 ? 'pos' : r.payout < 0 ? 'neg' : ''}` }, r.bets.length ? signedMoney(r.payout) : ''),
-        h('td', { class: 'num' }, money(r.bankroll))));
-    }
-    log.append(body);
+  // Spin-Tabelle (gemeinsam mit dem Simulator): nur nach einem neuen Spin bzw. neuer Session neu laden.
+  if (spinPager && shownSpins !== records.length) {
+    shownSpins = records.length;
+    spinPager.setTotal(records.length, { toLast: true });
   }
   $('#m-export-history').disabled = records.length === 0;
   $('#m-export-summary').disabled = records.length === 0;
@@ -566,9 +561,20 @@ function initChips() {
 
 // ---------- init ----------
 
+/** Spins der Session im Format der Spin-Tabelle. */
+function spinsFor(from, count) {
+  return records.slice(from - 1, from - 1 + count).map((r) => ({
+    spin: r.spin, number: r.number, color: r.color, forced: r.forced, bankroll: r.bankroll,
+    bets: r.bets.map((o) => ({ type: o.bet.type, fields: o.bet.fields, amount: o.bet.amount, payout: o.payout })),
+  }));
+}
+
 export function initManual() {
   chart = createBankrollChart({ startBankroll: 0 });
   $('#m-chart').append(chart.el);
+  // Das Spiel wechselt mit der Variante der Session: Beschreibung immer über das aktuelle Spiel.
+  spinPager = createSpinPager({ describeBet: (b) => game.describeBet(b) }, 0, spinsFor, { title: 'Spins' });
+  $('#m-spins-table').append(spinPager.el);
   initChips();
   const saved = storage.load(STATE_KEY, null);
   try {
@@ -601,11 +607,38 @@ export function initManual() {
     persist();
     render();
   });
+  // Presets für Spiel und Tisch (gemeinsam mit dem Simulator; Play nutzt keinen Basiseinsatz)
+  $('#m-presets').append(createPresetControl({
+    idPrefix: 'm',
+    read: () => {
+      const { settings, errors } = readSettings();
+      const { seed, ...values } = settings;
+      return { values, error: errors.length ? errors.join(' ') : null };
+    },
+    apply: (p) => {
+      $('#m-variant').value = p.variant;
+      $('#m-rule').value = p.rule;
+      $('#m-start').value = String(p.startBankroll);
+      $('#m-min').value = String(p.min);
+      $('#m-max').value = String(p.max);
+      $('#m-settings-error').textContent = '';
+    },
+  }));
   $('#m-new').addEventListener('click', () => {
     const { settings, errors } = readSettings();
     $('#m-settings-error').textContent = errors.join(' ');
     if (errors.length) return;
     startNew(settings);
+  });
+  // Debug nur mit eingeschaltetem Debug-Schalter (Einstellungen); ausgeschaltet verfallen vorgemerkte Ergebnisse.
+  const applyDebugSwitch = () => {
+    const on = appSettings.get().debugEnabled;
+    $('#m-debug').hidden = !on;
+    if (!on && session.forced.list().length > 0) clearQueue();
+  };
+  applyDebugSwitch();
+  appSettings.subscribe((_, patch) => {
+    if ('debugEnabled' in patch) applyDebugSwitch();
   });
   $('#m-forced-add').addEventListener('click', addForced);
   $('#m-forced').addEventListener('keydown', (e) => {

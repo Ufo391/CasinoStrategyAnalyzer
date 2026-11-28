@@ -25,7 +25,10 @@ export default {
   },
   paramLabels: {
     betType: 'Einfache Chance',
-    sequence: 'Startliste (Einheiten, mit Komma)',
+    sequence: 'Startliste',
+  },
+  paramHelp: {
+    sequence: 'Zahlen in Basiseinsätzen, mit Komma getrennt, z. B. 1, 2, 3, 4. Einsatz = erste + letzte Zahl; die Summe ist der Gewinn einer abgeschlossenen Liste.',
   },
   paramOptions: {
     betType: ['rot', 'schwarz', 'gerade', 'ungerade', 'manque', 'passe'],

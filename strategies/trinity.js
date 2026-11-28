@@ -181,9 +181,14 @@ export default {
     placement: 'zufall', // zufall, dutzend, kolonne oder verteilt
   },
   paramLabels: {
-    cautiousBelowPercent: 'Vorsichtig unter % (Startkapital bzw. Stufenschritt)',
-    tierStep: 'Stufenschritt in € (0 = aus)',
+    cautiousBelowPercent: 'Vorsichtig unter %',
+    tierStep: 'Stufenschritt (€)',
     placement: 'Platzierung',
+  },
+  paramHelp: {
+    cautiousBelowPercent: 'Ohne Stufenschritt: vorsichtig spielen, solange der Kontostand bei Zyklusbeginn unter diesem Prozentsatz des Startkapitals liegt (0 = immer aggressiv). Mit Stufenschritt: Schwelle = Beginn der aktuellen Stufe minus dieser Prozentsatz des Stufenschritts.',
+    tierStep: '0 = keine Stufen. Sonst beginnt Stufe k bei Startkapital + k × Stufenschritt. Wer einen Stufenbeginn erreicht, spielt wieder aggressiv; unter der Schwelle der Stufe vorsichtig, bis der Stufenbeginn wieder erreicht ist oder das Kapital auf die Stufe darunter fällt.',
+    placement: 'zufall: je Runde Dutzend, Kolonne oder verteilt auf Innenwetten (12 Zahlen, aus dem Seed). Eine feste Vorgabe, die nicht ins Tischlimit passt, weicht aus.',
   },
   paramOptions: {
     placement: ['zufall', 'dutzend', 'kolonne', 'verteilt'],

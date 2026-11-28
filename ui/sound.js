@@ -40,7 +40,7 @@ function output(ac, volume) {
   return master;
 }
 
-/** Rising major arpeggio with a bright final note (about 0.5 s). */
+/** Rising major arpeggio with a bright final note (etwa 0,5 s). */
 export function playWin(volume = settings.get().soundVolume) {
   const ac = context();
   if (!ac || volume <= 0) return;
@@ -51,7 +51,7 @@ export function playWin(volume = settings.get().soundVolume) {
   note(ac, out, { freq: 2093, start: t + 0.225, duration: 0.3, type: 'sine', gain: 0.12 }); // sparkle
 }
 
-/** Two falling, muted tones (about 0.5 s). */
+/** Two falling, muted tones (etwa 0,5 s). */
 export function playLoss(volume = settings.get().soundVolume) {
   const ac = context();
   if (!ac || volume <= 0) return;
@@ -95,7 +95,7 @@ function burst(ac, out, { start, duration, type, freq, q = 1, gain }) {
   src.stop(start + duration + 0.02);
 }
 
-/** Short "clack" of a chip landing on the felt (about 0.1 s). */
+/** Short "clack" of a chip landing on the felt (etwa 0,1 s). */
 export function playPlace(volume = settings.get().soundVolume) {
   const ac = context();
   if (!ac || volume <= 0) return;
@@ -114,6 +114,54 @@ export function playRemove(volume = settings.get().soundVolume) {
   const t = ac.currentTime + 0.005;
   burst(ac, out, { start: t, duration: 0.12, type: 'lowpass', freq: 1400, gain: 0.5 });
   note(ac, out, { freq: 420, start: t, duration: 0.13, type: 'sine', gain: 0.22, slideTo: 760 });
+}
+
+/** Start einer Berechnung: zwei kurze, aufsteigende Töne (about 0.25 s). */
+export function playStart(volume = settings.get().soundVolume) {
+  const ac = context();
+  if (!ac || volume <= 0) return;
+  const out = output(ac, volume);
+  const t = ac.currentTime + 0.01;
+  note(ac, out, { freq: 587.33, start: t, duration: 0.1, type: 'triangle', gain: 0.35 }); // D5
+  note(ac, out, { freq: 880, start: t + 0.09, duration: 0.16, type: 'triangle', gain: 0.35 }); // A5
+}
+
+/** Abbruch oder Fehler: kurzer, fallender, gedämpfter Ton (etwa 0,3 s). */
+export function playAbort(volume = settings.get().soundVolume) {
+  const ac = context();
+  if (!ac || volume <= 0) return;
+  const out = output(ac, volume);
+  const filter = ac.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 1100;
+  filter.connect(out);
+  const t = ac.currentTime + 0.01;
+  note(ac, filter, { freq: 440, start: t, duration: 0.28, type: 'square', gain: 0.2, slideTo: 220 });
+}
+
+/** Berechnung fertig: kleine Fanfare, drei Töne und ein heller Klang (etwa 0,7 s). */
+export function playDone(volume = settings.get().soundVolume) {
+  const ac = context();
+  if (!ac || volume <= 0) return;
+  const out = output(ac, volume);
+  const t = ac.currentTime + 0.01;
+  note(ac, out, { freq: 659.25, start: t, duration: 0.12, gain: 0.35 }); // E5
+  note(ac, out, { freq: 783.99, start: t + 0.1, duration: 0.12, gain: 0.35 }); // G5
+  note(ac, out, { freq: 1318.51, start: t + 0.2, duration: 0.45, gain: 0.4 }); // E6
+  note(ac, out, { freq: 1975.53, start: t + 0.2, duration: 0.5, type: 'sine', gain: 0.1 }); // B6, Glanz
+}
+
+/**
+ * Sound für Simulator und Optimizer, wenn Soundeffekte eingeschaltet sind:
+ * 'start', 'abort' (auch bei Fehlern) oder 'done'. Beim Start im Klick aufrufen, dann darf der
+ * Browser später auch den Fertig-Sound abspielen.
+ */
+export function playEvent(kind) {
+  if (!settings.get().soundEnabled) return;
+  unlock();
+  if (kind === 'start') playStart();
+  else if (kind === 'abort') playAbort();
+  else if (kind === 'done') playDone();
 }
 
 /** Plays the sound for a spin result in manual mode, if sounds are switched on. */

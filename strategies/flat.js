@@ -6,6 +6,9 @@ export default {
     baseBet: 10, // wird vom Feld "Basiseinsatz" überschrieben
     betType: 'rot', // rot, schwarz, gerade, ungerade, manque oder passe
   },
+  paramLabels: {
+    betType: 'Einfache Chance',
+  },
 
   nextBets(ctx) {
     // Reicht das Guthaben nicht mehr, wird der Rest gesetzt.

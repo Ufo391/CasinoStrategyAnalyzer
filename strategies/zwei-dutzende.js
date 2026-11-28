@@ -34,7 +34,11 @@ export default {
   paramLabels: {
     kind: 'Wette',
     choice: 'Welche zwei',
-    factor: 'Faktor nach Fehlschlag',
+    factor: 'Faktor',
+  },
+  paramHelp: {
+    choice: 'Feste Paare oder „gegen letztes“: die beiden, die beim letzten Ergebnis nicht kamen (nach Null bleibt die vorige Wahl).',
+    factor: 'Erhöhung je Dutzend nach einem Fehlschlag. Mit 3 bringt jeder Treffer +1 Einheit über den Rückstand.',
   },
   paramOptions: {
     kind: ['dutzend', 'kolonne'],

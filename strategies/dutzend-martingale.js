@@ -23,8 +23,12 @@ export default {
   },
   paramLabels: {
     kind: 'Wette',
-    field: 'Welches Dutzend / welche Kolonne',
-    factor: 'Faktor nach Fehlschlag',
+    field: 'Nummer',
+    factor: 'Faktor',
+  },
+  paramHelp: {
+    field: 'Welches Dutzend bzw. welche Kolonne (1, 2 oder 3).',
+    factor: 'Erhöhung nach einem Fehlschlag: 2 = 1, 2, 4, 8 …; 3 = 1, 3, 9, 27 …',
   },
   paramOptions: {
     kind: ['dutzend', 'kolonne'],

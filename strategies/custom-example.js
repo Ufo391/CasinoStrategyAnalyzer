@@ -20,6 +20,15 @@ export default {
     streakLength: 3, // so viele gleiche Farben in Folge abwarten
     dozenBet: true, // zusätzlich auf ein Dutzend setzen
   },
+  // Optional: kurze Beschriftungen im Formular und längere Erklärungen hinter dem Info-Knopf.
+  paramLabels: {
+    streakLength: 'Serie',
+    dozenBet: 'Dutzend dazu',
+  },
+  paramHelp: {
+    streakLength: 'So viele gleiche Farben in Folge abwarten, dann auf die Gegenfarbe setzen.',
+    dozenBet: 'Zusätzlich auf das Dutzend setzen, das am längsten nicht kam.',
+  },
 
   // Optional: wird zu Beginn jedes Laufs aufgerufen
   init(ctx) {

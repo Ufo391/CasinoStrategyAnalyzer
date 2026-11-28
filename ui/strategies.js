@@ -5,9 +5,12 @@ import * as storage from './storage.js';
 
 const CUSTOM_KEY = 'strategies';
 const BUILTIN_PARAMS_KEY = 'builtinParams';
+const INACTIVE_KEY = 'strategiesInactive'; // ids der inaktiven Strategien
 const CHECK_TIMEOUT_MS = 4000;
 
 let items = [];
+const loadedInactive = storage.load(INACTIVE_KEY, []);
+let inactive = new Set(Array.isArray(loadedInactive) ? loadedInactive : []);
 const listeners = new Set();
 
 let checker = null;
@@ -91,6 +94,7 @@ function applyCheck(item, result) {
     item.description = result.meta.description;
     item.defaults = result.meta.params;
     item.paramLabels = result.meta.paramLabels ?? {};
+    item.paramHelp = result.meta.paramHelp ?? {};
     item.paramOptions = result.meta.paramOptions ?? {};
     item.error = null;
   } else {
@@ -159,9 +163,44 @@ export function remove(id) {
   const item = get(id);
   if (!item || item.builtin) return false;
   items = items.filter((s) => s.id !== id);
+  if (inactive.delete(id)) storage.save(INACTIVE_KEY, [...inactive]);
   persist();
   notify();
   return true;
+}
+
+// ---------- aktiv / inaktiv ----------
+// Nur aktive Strategien stehen im Simulator und im Optimizer zur Auswahl. Neue Strategien sind aktiv.
+
+export function isActive(item) {
+  return Boolean(item) && !inactive.has(item.id);
+}
+
+/** Schaltet eine Strategie an oder aus. Gibt eine Fehlermeldung zurück oder null. */
+export function setActive(id, on) {
+  const item = get(id);
+  if (!item) return 'Diese Strategie gibt es nicht.';
+  if (!on && isActive(item) && items.filter(isActive).length <= 1) return 'Mindestens eine Strategie muss aktiv bleiben.';
+  if (on) inactive.delete(id);
+  else inactive.add(id);
+  storage.save(INACTIVE_KEY, [...inactive]);
+  notify();
+  return null;
+}
+
+/**
+ * Strategien für eine Auswahlliste: die aktiven, dazu die gerade gewählte, auch wenn sie inaktiv ist
+ * (so ändert das Ausschalten keine laufende Einstellung). Sind alle inaktiv, gelten alle.
+ */
+export function selectable(currentId = null) {
+  const active = items.filter((s) => isActive(s) || s.id === currentId);
+  return active.some(isActive) ? active : items;
+}
+
+/** Beschriftung in Auswahllisten. */
+export function optionLabel(item) {
+  if (item.error) return `${item.name} (Fehler)`;
+  return isActive(item) ? item.name : `${item.name} (inaktiv)`;
 }
 
 /** Stores parameter overrides for the simulation form. */

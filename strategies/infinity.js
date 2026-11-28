@@ -234,11 +234,18 @@ export default {
     placement: 'zufall', // zufall, ganz oder verteilt
   },
   paramLabels: {
-    field: 'Feld (Auszahlung)',
-    guarantee: 'Garantie je Zyklus (Basiseinsätze, 1 = wie Trinity)',
-    cautiousBelowPercent: 'Vorsichtig unter % (Startkapital bzw. Stufenschritt)',
-    tierStep: 'Stufenschritt in € (0 = aus)',
+    field: 'Feld',
+    guarantee: 'Garantie',
+    cautiousBelowPercent: 'Vorsichtig unter %',
+    tierStep: 'Stufenschritt (€)',
     placement: 'Platzierung',
+  },
+  paramHelp: {
+    field: 'Auszahlung des Feldes k:1. Gesetzt werden 36 / (k + 1) Zahlen: 1:1 = 18, 2:1 = 12, 3:1 = 9, 5:1 = 6, 8:1 = 4, 11:1 = 3, 17:1 = 2, 35:1 = 1.',
+    guarantee: 'Mindestgewinn je Zyklus in Basiseinsätzen (1 bis k). 1 = Muster wie Trinity: jede Stufe k-mal, dann × (k + 1). Größer = flacher: jede Stufe (k + 1 − g)-mal, dann × (k + 1) / g.',
+    cautiousBelowPercent: 'Ohne Stufenschritt: vorsichtig spielen, solange der Kontostand bei Zyklusbeginn unter diesem Prozentsatz des Startkapitals liegt (0 = immer aggressiv). Mit Stufenschritt: Schwelle = Beginn der aktuellen Stufe minus dieser Prozentsatz des Stufenschritts.',
+    tierStep: '0 = keine Stufen. Sonst beginnt Stufe k bei Startkapital + k × Stufenschritt. Wer einen Stufenbeginn erreicht, spielt wieder aggressiv; unter der Schwelle der Stufe vorsichtig, bis der Stufenbeginn wieder erreicht ist oder das Kapital auf die Stufe darunter fällt.',
+    placement: 'zufall: je Runde ganze Wette oder verteilt (aus dem Seed). ganz: eine Wette über alle Zahlen des Feldes. verteilt: Innenwetten mit anteiligem Einsatz.',
   },
   paramOptions: {
     field: Object.keys(FIELDS),

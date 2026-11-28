@@ -284,8 +284,9 @@ test('trinity: Platzierung zufällig, fest vorgebbar und reproduzierbar', async 
   assert.deepEqual(types('zufall'), random, 'gleicher Seed, gleiche Platzierung');
   assert.notEqual(types('zufall', 4).join(), random.join(), 'anderer Seed, andere Platzierung');
   assert.deepEqual(c.meta.paramOptions.placement, ['zufall', 'dutzend', 'kolonne', 'verteilt']);
-  assert.equal(c.meta.paramLabels.cautiousBelowPercent, 'Vorsichtig unter % (Startkapital bzw. Stufenschritt)');
-  assert.equal(c.meta.paramLabels.tierStep, 'Stufenschritt in € (0 = aus)');
+  assert.equal(c.meta.paramLabels.cautiousBelowPercent, 'Vorsichtig unter %');
+  assert.equal(c.meta.paramLabels.tierStep, 'Stufenschritt (€)');
+  assert.ok(c.meta.paramHelp.tierStep.startsWith('0 = keine Stufen'), 'Erklärung hinter dem Info-Knopf');
   assert.equal(c.meta.params.tierStep, 0, 'Stufen sind standardmäßig aus');
 });
 
@@ -293,6 +294,10 @@ test('loader: paramLabels und paramOptions werden geprüft', () => {
   const ok = compileStrategy('export default { name: "x", params: { a: "r" }, paramLabels: { a: "A" }, paramOptions: { a: ["r", "s"] }, nextBets() { return []; } }');
   assert.deepEqual(ok.meta.paramLabels, { a: 'A' });
   assert.deepEqual(ok.meta.paramOptions, { a: ['r', 's'] });
+  assert.deepEqual(ok.meta.paramHelp, {});
+  const help = compileStrategy('export default { name: "x", params: { a: 1 }, paramHelp: { a: "Erklärung" }, nextBets() { return []; } }');
+  assert.deepEqual(help.meta.paramHelp, { a: 'Erklärung' });
+  assert.throws(() => compileStrategy('export default { name: "x", paramHelp: { a: 1 }, nextBets() { return []; } }'), /paramHelp/);
   assert.deepEqual(compileStrategy('export default { name: "x", nextBets() { return []; } }').meta.paramOptions, {});
   assert.throws(() => compileStrategy('export default { name: "x", paramLabels: { a: 1 }, nextBets() {} }'), /paramLabels/);
   assert.throws(() => compileStrategy('export default { name: "x", paramOptions: { a: "r" }, nextBets() {} }'), /paramOptions/);

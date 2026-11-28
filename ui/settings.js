@@ -1,10 +1,11 @@
-// Settings tab: background music (YouTube), sound effects, info about stored data.
+// Settings tab: background music (several YouTube links, one active), sound effects, chips, debug switch.
 import { $, $$, h, toast } from './dom.js';
 import * as settings from './settings-store.js';
 import * as music from './music.js';
 import * as sound from './sound.js';
 import * as chipStore from './chip-store.js';
 import { chipDot } from './chip-picker.js';
+import { parseYouTubeUrl } from './youtube-url.js';
 
 const STATE_TEXT = {
   idle: 'Bereit',
@@ -33,8 +34,13 @@ function renderMusic(status) {
   $('#set-music-hint').textContent = status.state !== 'error' ? status.message || '' : '';
   $('#set-music-toggle').disabled = !has;
   $('#set-music-toggle').textContent = playing ? 'Pause' : 'Abspielen';
-  $('#set-music-clear').disabled = !has;
   $('#music-dock-title').textContent = status.title || 'Musik';
+  // Titel ohne Namen bekommen den Namen des Videos, sobald YouTube ihn kennt.
+  const st = settings.get();
+  const active = st.musicTracks.find((t) => t.id === st.musicActive);
+  if (active && !active.name && status.title && status.state === 'playing') {
+    settings.set({ musicTracks: st.musicTracks.map((t) => (t.id === active.id ? { ...t, name: status.title } : t)) });
+  }
 
   for (const button of [$('#music-toggle'), ...$$('[data-music-toggle]')]) {
     if (button.id === 'music-toggle') button.hidden = !has;
@@ -82,6 +88,79 @@ function bindAudioControls() {
 
 const TRASH_ICON = 'M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6';
 
+let trackCounter = 0;
+function newTrackId() {
+  trackCounter += 1;
+  return `t${Date.now().toString(36)}${trackCounter}`;
+}
+
+/** Macht einen gespeicherten Titel aktiv und spielt ihn ab. */
+function activateTrack(id) {
+  const track = settings.get().musicTracks.find((t) => t.id === id);
+  if (!track) return;
+  settings.set({ musicActive: id });
+  $('#set-music-error').textContent = '';
+  music.setUrl(track.url).catch(() => {});
+}
+
+function removeTrack(id) {
+  const st = settings.get();
+  const tracks = st.musicTracks.filter((t) => t.id !== id);
+  if (st.musicActive === id) {
+    settings.set({ musicTracks: tracks, musicActive: null });
+    music.clear();
+  } else {
+    settings.set({ musicTracks: tracks });
+  }
+}
+
+/** Liste der gespeicherten YouTube-Links: Antippen macht einen aktiv, der Mülleimer löscht ihn. */
+function renderTracks() {
+  const st = settings.get();
+  const list = $('#set-music-tracks');
+  if (st.musicTracks.length === 0) {
+    list.replaceChildren(h('li', { class: 'empty-item' }, 'Noch kein Link gespeichert.'));
+    return;
+  }
+  list.replaceChildren(...st.musicTracks.map((t) => {
+    const active = t.id === st.musicActive;
+    const radio = h('input', { type: 'radio', name: 'music-track', 'aria-label': `${t.name || t.url} aktiv` });
+    radio.checked = active;
+    radio.addEventListener('change', () => activateTrack(t.id));
+    return h('li', { class: active ? 'active' : '' },
+      h('label', { class: 'track-pick' }, radio,
+        h('span', { class: 'track-text' }, h('strong', {}, t.name || 'Ohne Namen'), h('small', {}, t.url))),
+      h('button', {
+        type: 'button', class: 'icon-btn small danger', 'aria-label': `${t.name || t.url} löschen`, title: 'Link löschen',
+        onclick: () => removeTrack(t.id),
+      }, svgIcon(TRASH_ICON)));
+  }));
+}
+
+function bindTracks() {
+  renderTracks();
+  settings.subscribe((_, patch) => {
+    if ('musicTracks' in patch || 'musicActive' in patch) renderTracks();
+  });
+  $('#set-music-add').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const url = $('#set-music-url').value.trim();
+    if (!parseYouTubeUrl(url)) {
+      $('#set-music-error').textContent = 'Kein gültiger YouTube-Link. Beispiel: https://www.youtube.com/watch?v=…';
+      return;
+    }
+    const st = settings.get();
+    const track = { id: newTrackId(), url, name: $('#set-music-name').value.trim() };
+    settings.set({ musicTracks: [...st.musicTracks, track] });
+    $('#set-music-url').value = '';
+    $('#set-music-name').value = '';
+    $('#set-music-error').textContent = '';
+    // Der erste Link wird gleich aktiv und spielt; weitere warten, bis man sie antippt.
+    if (!st.musicActive) activateTrack(track.id);
+    else toast('Link gespeichert – antippen zum Abspielen');
+  });
+}
+
 function svgIcon(path) {
   const ns = 'http://www.w3.org/2000/svg';
   const el = document.createElementNS(ns, 'svg');
@@ -108,7 +187,7 @@ function renderChipEditor() {
     const on = chip.active !== false;
     const toggle = h('input', {
       type: 'checkbox', role: 'switch', class: 'switch', 'aria-label': `Jeton ${label} aktiv`,
-      title: on && activeCount === 1 ? 'Mindestens ein Jeton muss aktiv bleiben' : (on ? 'Aktiv – erscheint im manuellen Modus' : 'Inaktiv – erscheint nicht im manuellen Modus'),
+      title: on && activeCount === 1 ? 'Mindestens ein Jeton muss aktiv bleiben' : (on ? 'Aktiv – erscheint in Play' : 'Inaktiv – erscheint nicht in Play'),
     });
     toggle.checked = on;
     toggle.addEventListener('change', () => {
@@ -151,36 +230,21 @@ function bindChipEditor() {
 
 export function initSettings() {
   const s = settings.get();
-  $('#set-music-url').value = s.musicUrl;
   $('#set-music-video').checked = s.musicShowVideo;
+  $('#set-debug-enabled').checked = s.debugEnabled;
+  $('#set-debug-enabled').addEventListener('change', (e) => {
+    settings.set({ debugEnabled: e.target.checked });
+    toast(e.target.checked ? 'Debug-Funktionen eingeblendet' : 'Debug-Funktionen ausgeblendet');
+  });
   $('#set-music-resume').checked = s.musicResume;
   bindAudioControls();
 
   music.initMusic();
   music.subscribe(renderMusic);
+  bindTracks();
 
-  const apply = () => {
-    try {
-      music.setUrl($('#set-music-url').value);
-      toast('Musik-Link übernommen');
-    } catch (err) {
-      $('#set-music-error').textContent = err.message;
-    }
-  };
-  $('#set-music-apply').addEventListener('click', apply);
-  $('#set-music-url').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      apply();
-    }
-  });
   $('#set-music-toggle').addEventListener('click', () => music.toggle());
   $('#music-toggle').addEventListener('click', () => music.toggle());
-  $('#set-music-clear').addEventListener('click', () => {
-    music.clear();
-    $('#set-music-url').value = '';
-    toast('Musik entfernt');
-  });
   $('#set-music-video').addEventListener('change', (e) => {
     settings.set({ musicShowVideo: e.target.checked });
     updateDock();
@@ -208,6 +272,12 @@ export function initSettings() {
     sound.unlock();
     sound.playRemove();
   });
+  for (const [id, play] of [['set-sound-start', sound.playStart], ['set-sound-abort', sound.playAbort], ['set-sound-done', sound.playDone]]) {
+    $(`#${id}`).addEventListener('click', () => {
+      sound.unlock();
+      play();
+    });
+  }
   bindChipEditor();
   updateDock();
 }

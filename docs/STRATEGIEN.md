@@ -1,6 +1,6 @@
 # Strategien
 
-Strategien legen fest, wie viel und worauf gesetzt wird. Sie sind getrennt von der Spiel-Logik und lassen sich unabhängig testen.
+Bereich **Plan** im Menü (Adresse `#strategien`), ganz rechts. Strategien legen fest, wie viel und worauf gesetzt wird. Sie sind getrennt von der Spiel-Logik und lassen sich unabhängig testen.
 
 ## Schnittstelle
 ```js
@@ -8,7 +8,8 @@ export default {
   name: "Martingale",                          // Pflicht
   description: "Verdoppelt nach Verlust",       // optional
   params: { baseBet: 10, betType: "rot" },     // optional, in der Oberfläche änderbar
-  paramLabels: { betType: "Wettart" },         // optional, Beschriftung im Formular
+  paramLabels: { betType: "Wettart" },         // optional, kurze Beschriftung im Formular
+  paramHelp: { betType: "Worauf gesetzt wird." }, // optional, Erklärung hinter dem „i“
   paramOptions: { betType: ["rot", "schwarz"] }, // optional, Auswahlliste im Formular
   init(ctx) {},                                // optional, bei Lauf-Start
   nextBets(ctx) -> [{ type, fields, amount }], // Pflicht: Wetten für den nächsten Spin
@@ -16,7 +17,7 @@ export default {
 };
 ```
 
-`paramLabels` gibt Parametern eine lesbare Beschriftung im Simulationsformular (sonst steht dort der Name aus `params`). `paramOptions` macht aus einem Parameter eine Auswahlliste; der Wert aus `params` ist die Vorauswahl.
+`paramLabels` gibt Parametern eine lesbare Beschriftung im Simulationsformular (sonst steht dort der Name aus `params`). Sie soll kurz sein (ein bis drei Wörter, z. B. „Vorsichtig unter %“), damit sie auch auf dem Handy in eine Zeile passt. Die ausführliche Erklärung gehört in `paramHelp`: Das Formular zeigt dafür ein „i“ neben der Beschriftung, das den Text aufklappt (Tooltips gibt es auf Touch-Geräten nicht). `paramHelp` muss ein Objekt mit Texten sein, sonst lehnt die Prüfung die Strategie ab. Der Optimizer zeigt den Text beim Überfahren des Parameternamens. `paramOptions` macht aus einem Parameter eine Auswahlliste; der Wert aus `params` ist die Vorauswahl.
 
 Erlaubte Formen des Codes: `export default { ... }` (empfohlen, wie die mitgelieferten Dateien), `return { ... }` oder nur das Objekt `{ ... }`. `export default` darf auch eine Funktion sein, die das Objekt zurückgibt.
 
@@ -205,6 +206,9 @@ Was sich daraus ablesen lässt:
 - Keine Strategie hat einen positiven Erwartungswert: Ø Ende liegt bei allen unter dem Startkapital. Die Systeme verschieben nur, wie sich Gewinne und Verluste verteilen.
 
 ## Verwaltung im Browser
+- **Aktiv/inaktiv:** Der Schalter neben jeder Strategie in der Liste setzt sie aktiv oder inaktiv, wie bei den Jetons. Nur aktive Strategien stehen im Simulator und im Optimizer zur Auswahl; inaktive bleiben im Editor erreichbar. Mindestens eine Strategie bleibt aktiv. Neue und hochgeladene Strategien sind aktiv. Über der Liste steht, wie viele aktiv sind.
+- Ist im Simulator oder Optimizer gerade eine Strategie gewählt, die abgeschaltet wird, bleibt sie dort mit dem Zusatz „(inaktiv)“ stehen, bis eine andere gewählt wird. Ebenso, wenn eine inaktive Strategie über „Im Simulator verwenden“, einen Vergleichseintrag oder den Optimizer übernommen wird. So ändert das Abschalten keine laufende Einstellung.
+- Gespeichert unter `casino-sim:strategiesInactive` (Liste der inaktiven ids).
 - **Speichern:** Eigene Strategien werden im localStorage abgelegt. Mitgelieferte Strategien sind schreibgeschützt; Speichern legt eine Kopie an.
 - **Parameter:** Die Werte aus `params` erscheinen im Simulationsformular und lassen sich dort ändern, ohne den Code anzufassen. Geänderte Werte werden je Strategie gespeichert.
 - **Download:** Strategie als `.js`-Datei (nur Code) oder `.json`.
@@ -239,6 +243,6 @@ node .claude/skills/strategie-implementieren/scripts/check-strategy.mjs strategi
 ```
 
 ## Strategie testen
-- Im Manuell-Modus lassen sich Wetten einzeln prüfen (siehe [MANUELLES_SPIELEN.md](MANUELLES_SPIELEN.md)).
-- Im Debug-Modus lässt sich ein fester Verlauf vorgeben, um Grenzfälle gezielt auszulösen. Das Lauf-Protokoll unter dem Ergebnis zeigt jeden Spin mit Wetten und Kontostand.
+- In Play lassen sich Wetten einzeln prüfen (siehe [MANUELLES_SPIELEN.md](MANUELLES_SPIELEN.md)).
+- Im Debug-Modus (Schalter „Debug-Funktionen anzeigen“ in den Einstellungen) lässt sich ein fester Verlauf vorgeben, um Grenzfälle gezielt auszulösen. Das Lauf-Protokoll unter dem Ergebnis zeigt jeden Spin mit Wetten und Kontostand.
 - Mit festem Seed läuft jede Strategie reproduzierbar.

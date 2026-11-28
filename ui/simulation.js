@@ -1,5 +1,5 @@
 // Simulation tab: configuration form, worker control, evaluation and comparison.
-import { $, h, money, signedMoney, int, pct, duration, download, numberValue, sessionId, toast, colorClass } from './dom.js';
+import { $, h, money, signedMoney, int, pct, duration, download, numberValue, sessionId, toast } from './dom.js';
 import * as store from './strategies.js';
 import * as storage from './storage.js';
 import { renderDistribution } from './histogram.js';
@@ -13,12 +13,17 @@ import {
 } from '../engine/stats.js';
 import { runSummaries } from '../engine/simulator.js';
 import * as sessions from './session-store.js';
+import { setNavProgress, finishNavProgress } from './nav-progress.js';
+import { playEvent } from './sound.js';
+import * as appSettings from './settings-store.js';
+import { createPresetControl } from './table-presets.js';
+import { createSpinPager } from './spin-table.js';
 import { historyCsv, summaryCsv, csvFileName, CSV_VERSION } from '../export/csv.js';
 
 const SETTINGS_KEY = 'simSettings';
+const KPI_HIDDEN_KEY = 'kpiHidden';
 const COMPARE_KEY = 'comparisons';
 const MAX_COMPARISONS = 30;
-const SPIN_PAGE_SIZES = [50, 100, 300, 1000];
 
 export const REASON_LABELS = {
   bust: 'Pleite',
@@ -102,7 +107,7 @@ function updateSummaries() {
   set('end', end.join(' · '));
   const seed = $('#sim-seed').value.trim();
   set('runs', `${int(n('sim-runs'))} Läufe · Seed ${seed || 'zufällig'}`);
-  const debug = $('#sim-forced').value.trim() !== '';
+  const debug = debugOn() && $('#sim-forced').value.trim() !== '';
   const advanced = document.getElementById('sum-advanced');
   if (advanced) {
     advanced.replaceChildren(
@@ -124,8 +129,14 @@ function initSections() {
   }
 }
 
+/** Debug-Funktionen nur mit eingeschaltetem Debug-Schalter in den Einstellungen. */
+function debugOn() {
+  return appSettings.get().debugEnabled === true;
+}
+
 function updateDebugBadge() {
-  const active = $('#sim-forced').value.trim() !== '';
+  $('#sim-debug').hidden = !debugOn();
+  const active = debugOn() && $('#sim-forced').value.trim() !== '';
   $('#sim-debug-badge').hidden = !active;
   const start = $('#sim-start');
   start.classList.toggle('debug', active);
@@ -136,19 +147,23 @@ function updateDebugBadge() {
 
 // ---------- strategy selection and parameters ----------
 
-function renderStrategyOptions() {
+/**
+ * Auswahl der Strategie: nur aktive (siehe Plan), dazu die gewählte. `wanted` wählt eine bestimmte
+ * Strategie aus, auch eine inaktive (z. B. aus einem Vergleichseintrag oder „Im Simulator verwenden“).
+ */
+function renderStrategyOptions(wanted = null) {
   const select = $('#sim-strategy');
-  const current = select.value || storage.load(SETTINGS_KEY, {})?.['sim-strategy'];
+  const current = wanted ?? (select.value || storage.load(SETTINGS_KEY, {})?.['sim-strategy']);
   select.textContent = '';
-  const items = store.list();
+  const items = store.selectable(current);
   const groups = [['Mitgeliefert', items.filter((s) => s.builtin)], ['Eigene', items.filter((s) => !s.builtin)]];
   for (const [label, list] of groups) {
     if (list.length === 0) continue;
     const group = h('optgroup', { label });
-    for (const s of list) group.append(h('option', { value: s.id }, s.error ? `${s.name} (Fehler)` : s.name));
+    for (const s of list) group.append(h('option', { value: s.id }, store.optionLabel(s)));
     select.append(group);
   }
-  if (current && store.get(current)) select.value = current;
+  if (current && items.some((s) => s.id === current)) select.value = current;
   renderParams();
 }
 
@@ -156,24 +171,71 @@ function selectedStrategy() {
   return store.get($('#sim-strategy').value);
 }
 
+/**
+ * Formularfeld für einen Strategie-Parameter: kurze Beschriftung, optional ein Info-Knopf, der die
+ * längere Erklärung aus paramHelp aufklappt (Tooltips gibt es auf dem Handy nicht).
+ */
+function paramField({ id, label, help, input, check = false }) {
+  input.id = id;
+  let info = null;
+  let helpText = null;
+  if (help) {
+    helpText = h('p', { class: 'param-help', id: `${id}-help`, hidden: true }, help);
+    info = h('button', {
+      type: 'button', class: 'info-btn', 'aria-label': `Erklärung zu ${label}`, 'aria-expanded': 'false', 'aria-controls': `${id}-help`, title: help,
+    }, 'i');
+    info.addEventListener('click', () => {
+      const open = helpText.hidden;
+      helpText.hidden = !open;
+      info.setAttribute('aria-expanded', String(open));
+    });
+  }
+  if (check) {
+    return h('div', { class: 'param-field check-field' },
+      h('div', { class: 'param-head' }, h('label', { class: 'check', for: id }, input, label), info), helpText);
+  }
+  return h('div', { class: 'param-field' }, h('div', { class: 'param-head' }, h('label', { for: id }, label), info), input, helpText);
+}
+
+/** Beschreibung der Strategie: lange Texte auf zwei Zeilen gekürzt, „mehr“ klappt sie auf. */
+function renderDescription(s) {
+  const box = $('#sim-strategy-desc');
+  const text = s ? (s.error ? `Fehler: ${s.error.message}` : s.description) : '';
+  box.classList.toggle('field-error', Boolean(s && s.error));
+  const long = text.length > 90 && !(s && s.error);
+  const span = h('span', { class: long ? 'clamp-2' : '' }, text);
+  if (!long) {
+    box.replaceChildren(span);
+    return;
+  }
+  const more = h('button', { type: 'button', class: 'btn-link more-btn', 'aria-expanded': 'false' }, 'mehr');
+  more.addEventListener('click', () => {
+    const open = span.classList.toggle('clamp-2') === false;
+    more.textContent = open ? 'weniger' : 'mehr';
+    more.setAttribute('aria-expanded', String(open));
+  });
+  box.replaceChildren(span, ' ', more);
+}
+
 function renderParams() {
   const container = $('#sim-params');
   container.textContent = '';
   const s = selectedStrategy();
-  $('#sim-strategy-desc').textContent = s ? (s.error ? `Fehler: ${s.error.message}` : s.description) : '';
-  $('#sim-strategy-desc').classList.toggle('field-error', Boolean(s && s.error));
+  renderDescription(s);
   if (!s) return;
   const params = store.effectiveParams(s);
   const labels = s.paramLabels ?? {};
+  const help = s.paramHelp ?? {};
   const choices = s.paramOptions ?? {};
   for (const [key, value] of Object.entries(params)) {
     if (key === 'baseBet') continue;
     const label = labels[key] ?? key;
+    const id = `sim-param-${key}`;
     let input;
     if (typeof value === 'boolean') {
       input = h('input', { type: 'checkbox', 'data-param': key, 'data-kind': 'boolean' });
       input.checked = value;
-      container.append(h('label', { class: 'check', title: key }, input, label));
+      container.append(paramField({ id, label, help: help[key], input, check: true }));
       continue;
     }
     if (Array.isArray(choices[key]) && (typeof value === 'string' || typeof value === 'number')) {
@@ -192,7 +254,7 @@ function renderParams() {
     } else {
       input = h('input', { type: 'text', value: JSON.stringify(value), 'data-param': key, 'data-kind': 'json' });
     }
-    container.append(h('label', { title: key }, label, input));
+    container.append(paramField({ id, label, help: help[key], input }));
   }
   if (container.children.length === 0) container.append(h('p', { class: 'hint' }, 'Keine weiteren Parameter.'));
 }
@@ -258,7 +320,8 @@ function readConfig() {
   $('#sim-seed').value = String(seed);
 
   const game = createRoulette({ variant, rule });
-  const forcedText = $('#sim-forced').value;
+  // Ohne Debug-Schalter keine vorgegebenen Ergebnisse, auch wenn im ausgeblendeten Feld noch etwas steht.
+  const forcedText = debugOn() ? $('#sim-forced').value : '';
   const { values: forcedValues, errors: forcedErrors } = parseForcedInput(forcedText, game.parseNumber);
   $('#sim-forced-error').textContent = forcedErrors.length
     ? `Ungültig bei ${VARIANT_LABELS[variant].toLowerCase()}em Roulette: ${forcedErrors.join(', ')}`
@@ -319,6 +382,7 @@ function stopWorker() {
 function showProgress(p) {
   const share = p.runs > 0 ? p.runsDone / p.runs : 0;
   $('#sim-progress-bar').style.width = `${(share * 100).toFixed(1)}%`;
+  setNavProgress('simulation', share);
   let text = `Lauf ${int(Math.min(p.runsDone + 1, p.runs))} von ${int(p.runs)} · ${int(p.totalSpins)} Spins · ${duration(p.elapsedMs)}`;
   if (p.runsDone > 0 && p.runsDone < p.runs) {
     text += ` · noch ca. ${duration((p.elapsedMs / p.runsDone) * (p.runs - p.runsDone))}`;
@@ -333,6 +397,7 @@ function showProgress(p) {
 function startJob(message, { strategy, total, onResult, onError }) {
   stopWorker();
   setRunning(true);
+  playEvent('start'); // im Klick: danach darf der Browser auch den Fertig-Sound spielen
   showProgress({ runsDone: 0, runs: total, totalSpins: 0, elapsedMs: 0 });
   let meta = null;
   lastMessageAt = Date.now();
@@ -347,6 +412,8 @@ function startJob(message, { strategy, total, onResult, onError }) {
   const fail = (error) => {
     stopWorker();
     setRunning(false);
+    finishNavProgress('simulation', { ok: false });
+    playEvent('abort');
     if (onError) onError(error);
     else renderError(error, strategy);
   };
@@ -358,6 +425,8 @@ function startJob(message, { strategy, total, onResult, onError }) {
     else if (msg.type === 'done' || msg.type === 'continued') {
       stopWorker();
       setRunning(false);
+      finishNavProgress('simulation', { ok: true });
+      playEvent('done');
       onResult(msg, meta);
     } else if (msg.type === 'error') fail(msg.error);
   };
@@ -481,6 +550,8 @@ function continueSession(result) {
 function abort() {
   stopWorker();
   setRunning(false);
+  finishNavProgress('simulation', { ok: false });
+  playEvent('abort');
   $('#sim-error').textContent = 'Abgebrochen. Ein angezeigtes Ergebnis bleibt unverändert.';
 }
 
@@ -589,21 +660,48 @@ function renderResult(result) {
       return;
     }
     const tone = (v) => (v > config.startBankroll ? 'good' : v < config.startBankroll ? 'bad' : '');
-    panel.append(h('div', { class: 'kpis' },
-      kpi('Ø Endkontostand', money(stats.mean), `${signedMoney(stats.meanProfit)} je Lauf`, tone(stats.mean)),
-      kpi('Median', money(stats.median), null, tone(stats.median)),
-      kpi('Bester Lauf', money(stats.best.value), tieText(stats.best)),
-      kpi('Schlechtester Lauf', money(stats.worst.value), tieText(stats.worst)),
-      stats.maxPeak ? kpi('Höchster Peak', money(stats.maxPeak.value), `Lauf ${int(stats.maxPeak.run)}`) : null,
-      stats.meanPeak !== null && stats.meanPeak !== undefined ? kpi('Ø Höchststand', money(stats.meanPeak), 'je Lauf, zwischendurch oder am Ende') : null,
-      kpi('Pleite-Quote', pct(stats.bustRate), runsText(stats.endReasons.bust.count), stats.bustRate > 0 ? 'bad' : ''),
-      kpi('Nicht pleite', int(liquid), `${pct(config.runs ? liquid / config.runs : 0)} der Läufe · fortsetzbar`, liquid > 0 ? 'good' : ''),
-      kpi('Im Plus', pct(stats.profitRate), 'Ende über Startkapital'),
-      kpi('Ø max. Drawdown', money(stats.meanMaxDrawdown), 'Rückgang vom Höchststand'),
-      kpi('Größter Drawdown', money(stats.maxDrawdown.value), `Lauf ${int(stats.maxDrawdown.run)}`),
-      kpi('Ø Spins', int(stats.meanSpins), `max. ${int(stats.maxSpins)} (Lauf ${int(stats.maxSpinsRun)})`),
-      kpi('Standardabw.', money(stats.stdDev), 'der Endkontostände'),
-    ));
+    // Reihenfolge: Ergebnis, Spitzen, Risiko, Dauer. Jede Kachel lässt sich ausblenden (gespeichert).
+    const tiles = [
+      ['mean', () => kpi('Ø Endkontostand', money(stats.mean), `${signedMoney(stats.meanProfit)} je Lauf`, tone(stats.mean))],
+      ['median', () => kpi('Median', money(stats.median), 'Endkontostand', tone(stats.median))],
+      ['profit', () => kpi('Im Plus', pct(stats.profitRate), 'Ende über Startkapital')],
+      ['bust', () => kpi('Pleite-Quote', pct(stats.bustRate), runsText(stats.endReasons.bust.count), stats.bustRate > 0 ? 'bad' : '')],
+      ['liquid', () => kpi('Nicht pleite', int(liquid), `${pct(config.runs ? liquid / config.runs : 0)} der Läufe · fortsetzbar`, liquid > 0 ? 'good' : '')],
+      ['best', () => kpi('Bester Lauf', money(stats.best.value), tieText(stats.best))],
+      ['worst', () => kpi('Schlechtester Lauf', money(stats.worst.value), tieText(stats.worst))],
+      ['maxPeak', () => (stats.maxPeak ? kpi('Höchster Peak', money(stats.maxPeak.value), `Lauf ${int(stats.maxPeak.run)}`) : null)],
+      ['meanPeak', () => (stats.meanPeak !== null && stats.meanPeak !== undefined ? kpi('Ø Höchststand', money(stats.meanPeak), 'je Lauf, zwischendurch oder am Ende') : null)],
+      ['meanDrawdown', () => kpi('Ø max. Drawdown', money(stats.meanMaxDrawdown), 'Rückgang vom Höchststand')],
+      ['maxDrawdown', () => kpi('Größter Drawdown', money(stats.maxDrawdown.value), `Lauf ${int(stats.maxDrawdown.run)}`)],
+      ['spins', () => kpi('Ø Spins', int(stats.meanSpins), `max. ${int(stats.maxSpins)} (Lauf ${int(stats.maxSpinsRun)})`)],
+      ['stdDev', () => kpi('Standardabw.', money(stats.stdDev), 'der Endkontostände')],
+    ].map(([id, make]) => ({ id, el: make() })).filter((t) => t.el);
+    const hidden = new Set(storage.load(KPI_HIDDEN_KEY, []) || []);
+    const grid = h('div', { class: 'kpis' });
+    const renderTiles = () => {
+      const shown = tiles.filter((t) => !hidden.has(t.id));
+      grid.replaceChildren(...(shown.length ? shown.map((t) => t.el)
+        : [h('p', { class: 'empty' }, 'Alle Kacheln sind ausgeblendet. „Kacheln anpassen“ blendet sie wieder ein.')]));
+    };
+    const picker = h('div', { class: 'kpi-picker', hidden: true },
+      tiles.map((t) => {
+        const box = h('input', { type: 'checkbox' });
+        box.checked = !hidden.has(t.id);
+        box.addEventListener('change', () => {
+          if (box.checked) hidden.delete(t.id);
+          else hidden.add(t.id);
+          storage.save(KPI_HIDDEN_KEY, [...hidden]);
+          renderTiles();
+        });
+        return h('label', { class: 'check small' }, box, t.el.querySelector('small').textContent);
+      }));
+    const toggle = h('button', { type: 'button', class: 'btn-link', 'aria-expanded': 'false' }, 'Kacheln anpassen');
+    toggle.addEventListener('click', () => {
+      picker.hidden = !picker.hidden;
+      toggle.setAttribute('aria-expanded', String(!picker.hidden));
+    });
+    renderTiles();
+    panel.append(h('div', { class: 'kpi-tools' }, toggle), picker, grid);
     panel.append(h('h3', {}, 'Ende-Gründe'));
     const bars = h('div', { class: 'reason-bars' });
     for (const reason of END_REASONS) {
@@ -628,6 +726,8 @@ function renderResult(result) {
 
   const tabs = [
     { id: 'overview', label: 'Übersicht', render: overview },
+    { id: 'run', label: 'Einzellauf', render: (panel) => renderRunSection(panel, result) },
+    stats.count > 0 && result.runs.peaks && result.runs.drawdownRatios ? { id: 'peaks', label: 'Peaks & Drawdowns', render: (panel) => renderPeakSection(panel, result) } : null,
     stats.count > 0 ? {
       id: 'distribution',
       label: 'Verteilung',
@@ -636,27 +736,9 @@ function renderResult(result) {
         panel.append(renderDistribution(stats, { startBankroll: config.startBankroll, total: stats.count }));
       },
     } : null,
-    stats.count > 0 && result.runs.peaks && result.runs.drawdownRatios ? { id: 'peaks', label: 'Peaks & Drawdowns', render: (panel) => renderPeakSection(panel, result) } : null,
-    { id: 'run', label: 'Einzellauf', render: (panel) => renderRunSection(panel, result) },
     { id: 'export', label: 'Export', render: exportPanel },
   ].filter(Boolean);
   box.append(createTabs(tabs, { storageKey: 'simResultTab' }).el);
-}
-
-function logTable(game, spins) {
-  const rows = spins.map((s) => {
-    const payout = s.bets.reduce((acc, b) => acc + b.payout, 0);
-    return h('tr', { class: s.forced ? 'forced' : '' },
-      h('td', { class: 'num' }, int(s.spin)),
-      h('td', {}, h('span', { class: `num-chip ${colorClass(s.color)}${s.forced ? ' forced' : ''}` }, String(s.number))),
-      h('td', {}, s.bets.length ? s.bets.map((b) => `${game.describeBet(b)}: ${money(b.amount)}`).join(', ') : '–'),
-      h('td', { class: `num ${payout > 0 ? 'pos' : payout < 0 ? 'neg' : ''}` }, s.bets.length ? signedMoney(payout) : ''),
-      h('td', { class: 'num' }, money(s.bankroll)));
-  });
-  const wrap = h('div', { class: 'table-scroll' }, h('table', { class: 'data' },
-    h('thead', {}, h('tr', {}, h('th', { class: 'num' }, 'Spin'), h('th', {}, 'Zahl'), h('th', {}, 'Wetten'), h('th', { class: 'num' }, 'Gewinn'), h('th', { class: 'num' }, 'Kontostand'))),
-    h('tbody', {}, rows)));
-  return wrap;
 }
 
 const THRESHOLD_KEY = 'evalThresholds';
@@ -756,104 +838,6 @@ function replayRequest(result, run, options) {
     };
     w.postMessage({ type: 'replay', code: result.code, config: result.config, run, options });
   });
-}
-
-/**
- * Table of the spins of a run, page by page. `fetchSpins(from, count)` returns the spins from spin `from` (1-based).
- */
-function createSpinPager(game, total, fetchSpins) {
-  const saved = storage.load('spinPageSize', 100);
-  let size = SPIN_PAGE_SIZES.includes(saved) ? saved : 100;
-  let page = 0;
-  let token = 0;
-  const pages = () => Math.max(1, Math.ceil(total / size));
-  const pageInput = h('input', { type: 'number', min: '1', step: '1', value: '1', inputmode: 'numeric', 'aria-label': 'Seite' });
-  const pageTotal = h('span', {});
-  const status = h('p', { class: 'meta-line' });
-  const tableBox = h('div');
-  const button = (label, text, target) => h('button', {
-    type: 'button', class: 'btn small pager-btn', 'aria-label': label, title: label, onclick: () => load(target()),
-  }, text);
-  const first = button('Erste Seite', '«', () => 0);
-  const prev = button('Vorherige Seite', '‹', () => page - 1);
-  const next = button('Nächste Seite', '›', () => page + 1);
-  const last = button('Letzte Seite', '»', () => pages() - 1);
-  const sizeSelect = h('select', { 'aria-label': 'Spins je Seite' }, SPIN_PAGE_SIZES.map((n) => h('option', { value: String(n), selected: n === size }, `${n} je Seite`)));
-  const jump = h('input', { type: 'number', min: '1', max: String(Math.max(1, total)), step: '1', inputmode: 'numeric', placeholder: 'Spin', 'aria-label': 'Zu Spin springen' });
-
-  async function load(p, highlight = null) {
-    if (!Number.isInteger(p)) return;
-    page = Math.max(0, Math.min(pages() - 1, p));
-    pageInput.value = String(page + 1);
-    pageInput.max = String(pages());
-    pageTotal.textContent = `von ${int(pages())}`;
-    first.disabled = page === 0;
-    prev.disabled = page === 0;
-    next.disabled = page >= pages() - 1;
-    last.disabled = page >= pages() - 1;
-    if (total === 0) {
-      status.textContent = 'Keine Spins.';
-      tableBox.replaceChildren();
-      return;
-    }
-    const from = page * size + 1;
-    const to = Math.min(total, from + size - 1);
-    const my = ++token;
-    status.textContent = `Spins ${int(from)}–${int(to)} von ${int(total)} werden geladen …`;
-    try {
-      const spins = await fetchSpins(from, to - from + 1);
-      if (my !== token) return;
-      tableBox.replaceChildren(logTable(game, spins));
-      status.textContent = `Spins ${int(from)}–${int(to)} von ${int(total)}`;
-      if (highlight !== null) {
-        const row = tableBox.querySelectorAll('tbody tr')[highlight - from];
-        if (row) {
-          row.classList.add('hit');
-          const scroller = tableBox.querySelector('.table-scroll');
-          if (scroller) scroller.scrollTop = Math.max(0, row.offsetTop - scroller.clientHeight / 2);
-        }
-      }
-    } catch (err) {
-      if (my !== token) return;
-      status.textContent = `Spins konnten nicht geladen werden: ${err.message}`;
-    }
-  }
-
-  sizeSelect.addEventListener('change', () => {
-    const firstSpin = page * size + 1;
-    size = Number(sizeSelect.value);
-    storage.save('spinPageSize', size);
-    load(Math.floor((firstSpin - 1) / size));
-  });
-  const goPage = () => load(Number(pageInput.value) - 1);
-  pageInput.addEventListener('change', goPage);
-  pageInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      goPage();
-    }
-  });
-  const goSpin = () => {
-    const n = Math.floor(numberValue(jump));
-    if (n >= 1 && n <= total) load(Math.floor((n - 1) / size), n);
-  };
-  jump.addEventListener('change', goSpin);
-  jump.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      goSpin();
-    }
-  });
-
-  const el = h('div', { class: 'spin-pager' },
-    h('h4', {}, 'Spins'),
-    h('div', { class: 'spin-pager-bar' },
-      h('nav', { class: 'run-pager', 'aria-label': 'Spins seitenweise' },
-        first, prev, h('label', { class: 'pager-input' }, h('span', { class: 'pager-label' }, 'Seite'), pageInput, pageTotal), next, last),
-      h('div', { class: 'spin-pager-tools' }, sizeSelect, h('label', { class: 'jump' }, 'Spin', jump))),
-    status,
-    tableBox);
-  return { el, load };
 }
 
 /** Text of a run's value in a ranking, e.g. "Peak 4.160". */
@@ -1166,7 +1150,7 @@ function applyConfig(entry) {
   set('sim-variant', c.variant);
   set('sim-rule', c.rule);
   if (store.get(entry.strategyId)) {
-    set('sim-strategy', entry.strategyId);
+    renderStrategyOptions(entry.strategyId);
     const s = store.get(entry.strategyId);
     const overrides = {};
     for (const [k, v] of Object.entries(entry.params)) {
@@ -1265,7 +1249,7 @@ const FORM_FIELDS = { baseBet: 'sim-basebet', 'limits.min': 'sim-min', 'limits.m
 export function applyVariedSettings(strategyId, candidate) {
   const s = store.get(strategyId);
   if (!s) throw new Error('Die Strategie gibt es nicht mehr.');
-  $('#sim-strategy').value = strategyId;
+  renderStrategyOptions(strategyId);
   const overrides = { ...(s.params ?? {}) };
   for (const [key, value] of Object.entries(candidate)) {
     if (key.startsWith('param.')) {
@@ -1290,8 +1274,7 @@ export function startSimulationFromForm() {
 
 export function selectStrategy(id) {
   if (!store.get(id)) return;
-  $('#sim-strategy').value = id;
-  renderParams();
+  renderStrategyOptions(id);
   saveSettings();
 }
 
@@ -1310,6 +1293,33 @@ export function initSimulation({ openEditor }) {
     updateSummaries();
   });
 
+  // Presets für Spiel und Tisch
+  $('#sim-presets').append(createPresetControl({
+    idPrefix: 'sim',
+    read: () => {
+      const num = (id) => numberValue($(`#${id}`));
+      const values = {
+        variant: $('#sim-variant').value, rule: $('#sim-rule').value, startBankroll: num('sim-bankroll'),
+        baseBet: num('sim-basebet'), min: num('sim-min'), max: num('sim-max'),
+      };
+      const bad = ['startBankroll', 'baseBet', 'min', 'max'].some((k) => values[k] === null || Number.isNaN(values[k]));
+      if (bad) return { values, error: 'Startkapital, Basiseinsatz und Tischlimit müssen Zahlen sein.' };
+      if (!(values.min > 0) || values.max < values.min) return { values, error: 'Tischlimit prüfen: Minimum größer 0, Maximum mindestens so groß.' };
+      return { values, error: null };
+    },
+    apply: (p) => {
+      $('#sim-variant').value = p.variant;
+      $('#sim-rule').value = p.rule;
+      $('#sim-bankroll').value = String(p.startBankroll);
+      if (p.baseBet !== undefined && p.baseBet !== null) $('#sim-basebet').value = String(p.baseBet);
+      $('#sim-min').value = String(p.min);
+      $('#sim-max').value = String(p.max);
+      updateEndRows();
+      saveSettings();
+      updateSummaries();
+    },
+  }));
+
   $('#sim-form').addEventListener('submit', start);
   $('#sim-abort').addEventListener('click', abort);
   $('#sim-form').addEventListener('change', (e) => {
@@ -1321,6 +1331,9 @@ export function initSimulation({ openEditor }) {
   });
   $('#sim-form').addEventListener('input', updateSummaries);
   $('#sim-forced').addEventListener('input', updateDebugBadge);
+  appSettings.subscribe((_, patch) => {
+    if ('debugEnabled' in patch) updateDebugBadge();
+  });
   const newSeed = () => {
     $('#sim-seed').value = String(randomSeed());
     saveSettings();

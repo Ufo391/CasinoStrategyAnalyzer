@@ -5,15 +5,19 @@ Casinospiele im Schnelldurchlauf simulieren und Einsatzstrategien anhand ihres E
 **Anwendung:** https://ufo391.github.io/CasinoStrategyAnalyzer/ · **Tests im Browser:** https://ufo391.github.io/CasinoStrategyAnalyzer/tests/
 
 ## Funktionen
-- **Simulation:** Strategie spielt viele Läufe im Hintergrund (Web Worker), mit Fortschritt, Auswertung, Histogramm, Vergleich und CSV-Export. Reproduzierbar über einen Seed.
-- **Optimierung:** Probiert Kombinationen von Strategie- und Tischparametern (z. B. Basiseinsatz, Tischlimit, Startkapital, Sonderregel) aus und zeigt, unter welchen Bedingungen ein Ziel am besten und am schlechtesten erreicht wird. Ziele wie „möglichst viele Spins in möglichst vielen Läufen“ oder „hoher Peak in möglichst vielen Läufen“, dazu Bedingungen wie „Pleite-Quote höchstens 30 %“. Die besten und schlechtesten Versuche werden mit neuem Seed bestätigt.
-- **Manuell:** Selbst am Tisch setzen und drehen, mit allen Wettarten des echten Roulettes (europäisch 0, amerikanisch 0/00, La Partage, En Prison).
-- **Debug:** Nächste Ergebnisse vorgeben, z. B. `31, 0, 00`, um Gewinn- und Grenzfälle gezielt zu prüfen.
+Die Bereiche oben heißen **Play → Simulator → Optimizer → Plan**.
+
+- **Play:** Selbst am Tisch setzen und drehen, mit allen Wettarten des echten Roulettes (europäisch 0, amerikanisch 0/00, La Partage, En Prison). Tischeinstellungen oben, alle Spins seitenweise in derselben Tabelle wie im Simulator.
+- **Simulator:** Strategie spielt viele Läufe im Hintergrund (Web Worker), mit Fortschritt, Auswertung, Histogramm, Vergleich und CSV-Export. Reproduzierbar über einen Seed. Kennzahl-Kacheln lassen sich ein- und ausblenden.
+- **Optimizer:** Probiert Kombinationen von Strategie- und Tischparametern (z. B. Basiseinsatz, Tischlimit, Startkapital, Sonderregel) aus und zeigt, unter welchen Bedingungen ein Ziel am besten und am schlechtesten erreicht wird. Ziele wie „möglichst viele Spins in möglichst vielen Läufen“ oder „hoher Peak in möglichst vielen Läufen“, dazu Bedingungen wie „Pleite-Quote höchstens 30 %“. Die besten und schlechtesten Versuche werden mit neuem Seed bestätigt.
+- **Plan:** Strategien als JavaScript im Browser schreiben (Editor mit Syntax-Hervorhebung und Falten wie in VS Code), prüfen, speichern, als `.js` oder `.json` herunter- und wieder hochladen. Jede Strategie lässt sich aktiv oder inaktiv schalten; nur aktive stehen im Simulator und Optimizer zur Auswahl. Mitgeliefert: Flat, Martingale, Grand Martingale, D'Alembert, Contra-D'Alembert, Fibonacci, Trinity, Infinity (Trinity für jedes Feld von 1:1 bis 35:1), Dutzend-Progression, Dutzend-Martingale, Zwei Dutzende, Romanovsky, Paroli, 1-3-2-6, Labouchère, Oscar's Grind, James Bond und eine Vorlage. Ein Vergleich mit gleichen Einstellungen steht in [docs/STRATEGIEN.md](docs/STRATEGIEN.md).
+- **Presets:** „Spiel und Tisch“ (Variante, Sonderregel, Startkapital, Basiseinsatz, Tischlimit) unter einem Namen speichern und in Simulator oder Play laden.
+- **Fortschritt im Menü:** Die Beschriftung „Simulator“ bzw. „Optimizer“ füllt sich während einer Berechnung gold, auch sichtbar beim Spielen in Play.
 - **Einzellauf:** Kontostand eines beliebigen Laufs als Chart über die Spins, alle Spins seitenweise.
 - **Fortsetzen:** Läufe, die nicht pleite sind, mit denselben Einstellungen weiterspielen, bis keiner mehr Geld hat.
 - **Sessions laden:** Jede Simulation aus dem Vergleich wieder anzeigen, mit allen Charts und Auswertungen, und weiter fortsetzen.
-- **Einstellungen:** Hintergrundmusik per YouTube-Link, Soundeffekte (Jeton setzen/entfernen, Gewinn, Verlust), eigene Jetons mit Aktiv-Schalter.
-- **Strategien:** Als JavaScript im Browser schreiben (Editor mit Syntax-Hervorhebung und Falten wie in VS Code), prüfen, speichern, als `.js` oder `.json` herunter- und wieder hochladen. Mitgeliefert: Flat, Martingale, Grand Martingale, D'Alembert, Contra-D'Alembert, Fibonacci, Trinity, Infinity (Trinity für jedes Feld von 1:1 bis 35:1), Dutzend-Progression, Dutzend-Martingale, Zwei Dutzende, Romanovsky, Paroli, 1-3-2-6, Labouchère, Oscar's Grind, James Bond und eine Vorlage. Ein Vergleich mit gleichen Einstellungen steht in [docs/STRATEGIEN.md](docs/STRATEGIEN.md).
+- **Einstellungen:** Mehrere YouTube-Links für Hintergrundmusik (einer aktiv), Soundeffekte (Jeton setzen/entfernen, Gewinn, Verlust, Start, Abbruch, Fertig), eigene Jetons mit Aktiv-Schalter, Schalter für Debug-Funktionen.
+- **Debug (nur mit Schalter in den Einstellungen):** Nächste Ergebnisse vorgeben, z. B. `31, 0, 00`, um Gewinn- und Grenzfälle gezielt zu prüfen.
 
 ## Lokal starten
 ```sh
